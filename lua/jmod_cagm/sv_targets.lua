@@ -1,0 +1,241 @@
+-- what can be tracked, who belongs to whom, decoys and radar warning
+local CAGM = JMod.CAGM
+
+---------------------------------------------------------------- platforms
+-- top of the parent chain; a player in a seat counts as the vehicle
+function CAGM.Root(ent)
+	if not IsValid(ent) then return ent end
+
+	if ent:IsPlayer() then
+		local veh = ent:GetVehicle()
+		if IsValid(veh) then ent = veh end
+	end
+
+	for _ = 1, 16 do
+		local parent = ent:GetParent()
+		if not IsValid(parent) then break end
+		ent = parent
+	end
+
+	return ent
+end
+
+local PlatformCache = setmetatable({}, {__mode = "k"})
+
+-- set of everything that is constrained to the root of an entity (props of a contraption, wheels, ...)
+function CAGM.Platform(ent)
+	local root = CAGM.Root(ent)
+	if not IsValid(root) then return {} end
+	local cached = PlatformCache[root]
+	if cached and cached.time > CurTime() then return cached.set end
+	local set = {[root] = true}
+
+	for _, e in pairs(constraint.GetAllConstrainedEntities(root) or {}) do
+		if IsValid(e) then set[e] = true end
+	end
+
+	PlatformCache[root] = {time = CurTime() + 1.5, set = set}
+
+	return set
+end
+
+function CAGM.SamePlatform(a, b)
+	if not (IsValid(a) and IsValid(b)) then return false end
+	local ra, rb = CAGM.Root(a), CAGM.Root(b)
+
+	return ra == rb or CAGM.Platform(ra)[rb] == true
+end
+
+---------------------------------------------------------------- classification
+local function CallNumber(ent, name)
+	if isfunction(ent[name]) then
+		local ok, val = pcall(ent[name], ent)
+		if ok and isnumber(val) then return val end
+	end
+end
+
+-- flyable and drivable things of the popular vehicle bases plus everything the engine calls a vehicle
+function CAGM.IsBigVehicle(ent)
+	if ent.LVS or ent.IsGlideVehicle or ent.isWacAircraft or ent.IS_DRONE or ent.IsSimfphyscar or ent.IsSWVehicle or ent.IsGredVehicle then return true end
+	if ent:GetClass() == "gmod_sent_vehicle_fphysics_base" then return true end
+
+	return ent:IsVehicle() and ent:GetClass() ~= "prop_vehicle_prisoner_pod"
+end
+
+local function IsWreck(ent)
+	if ent.ExplodedAlready or ent.Destroyed or ent.IsWreck == true then return true end
+	local hp = CallNumber(ent, "GetHP") or CallNumber(ent, "GetCurHealth") or CallNumber(ent, "GetHealth") or (ent.IsGlideVehicle and CallNumber(ent, "GetChassisHealth"))
+
+	return hp ~= nil and hp <= 0
+end
+
+function CAGM.GetDriver(ent)
+	if ent:IsPlayer() then return ent end
+
+	if isfunction(ent.GetDriver) then
+		local ok, drv = pcall(ent.GetDriver, ent)
+		if ok and IsValid(drv) then return drv end
+	end
+end
+
+-- "vehicle", "npc", "player" or nil
+function CAGM.Classify(ent)
+	if not IsValid(ent) or ent:IsWorld() then return end
+
+	if ent:IsPlayer() then
+		if not ent:Alive() or ent:InVehicle() or ent:GetObserverMode() ~= OBS_MODE_NONE then return end
+		if ent:GetMoveType() == MOVETYPE_NOCLIP or bit.band(ent:GetFlags(), FL_NOTARGET) ~= 0 then return end
+
+		return CAGM.CV.TargetPlayers:GetBool() and "player" or nil
+	end
+
+	if ent:IsNPC() or ent:IsNextBot() then
+		if ent:Health() <= 0 or ent:GetNoDraw() then return end
+
+		return "npc"
+	end
+
+	if CAGM.IsBigVehicle(ent) then
+		if IsWreck(ent) then return end
+		-- parts of a bigger vehicle are represented by the vehicle itself
+		local root = CAGM.Root(ent)
+		if root ~= ent and CAGM.IsBigVehicle(root) then return end
+
+		return "vehicle"
+	end
+
+	-- an occupied seat stands for a player-built contraption
+	if ent:IsVehicle() and IsValid(ent:GetDriver()) and not CAGM.IsBigVehicle(CAGM.Root(ent)) then return "vehicle" end
+end
+
+-- is this something the owner of the weapon would not want to hit
+function CAGM.IsFriendly(owner, ent)
+	if not (IsValid(owner) and owner:IsPlayer()) then return false end
+
+	if ent:IsNPC() then
+		if not ent.Disposition then return false end
+		local d = ent:Disposition(owner)
+
+		return d == D_LI
+	end
+
+	local who = CAGM.GetDriver(ent)
+	if not (IsValid(who) and who:IsPlayer()) then return CAGM.SamePlatform(owner, ent) and owner:InVehicle() end
+	if who == owner then return true end
+	if owner.JModFriends and table.HasValue(owner.JModFriends, who) then return true end
+
+	return engine.ActiveGamemode() ~= "sandbox" and owner:Team() ~= TEAM_UNASSIGNED and who:Team() == owner:Team()
+end
+
+local Candidates, NextScan = {}, 0
+
+-- everything trackable on the map, rescanned at most twice a second for all seekers and radars together
+function CAGM.GetCandidates()
+	local now = CurTime()
+
+	if now >= NextScan or NextScan > now + 1 then
+		NextScan = now + .5
+		Candidates = {}
+
+		for _, ent in ents.Iterator() do
+			local kind = CAGM.Classify(ent)
+			if kind then Candidates[#Candidates + 1] = {ent = ent, kind = kind} end
+		end
+	end
+
+	return Candidates
+end
+
+---------------------------------------------------------------- geometry helpers
+function CAGM.TargetPos(ent)
+	return ent:LocalToWorld(ent:OBBCenter())
+end
+
+function CAGM.TargetVel(ent)
+	local root = CAGM.Root(ent)
+	local phys = root:GetPhysicsObject()
+	if IsValid(phys) and not (root:IsPlayer() or root:IsNPC() or root:IsNextBot()) then return phys:GetVelocity() end
+
+	return root:GetVelocity()
+end
+
+-- terrain and buildings block sensors, props and entities do not
+function CAGM.HasLOS(from, to)
+	local tr = util.TraceLine({start = from, endpos = to, mask = MASK_SOLID_BRUSHONLY})
+
+	return not tr.Hit or tr.HitPos:DistToSqr(to) < 32 * 32
+end
+
+function CAGM.IsAirborne(ent)
+	if ent:WaterLevel() > 0 then return false end
+	if ent:IsPlayer() and ent:OnGround() then return false end
+	local pos = CAGM.TargetPos(ent)
+	local bottom = pos.z - ent:WorldSpaceAABB().z
+	local tr = util.TraceLine({
+		start = pos,
+		endpos = pos - Vector(0, 0, math.max(bottom, 0) + CAGM.CV.AirborneHeight:GetFloat()),
+		mask = MASK_SOLID_BRUSHONLY
+	})
+
+	return not tr.Hit
+end
+
+---------------------------------------------------------------- decoys
+CAGM.Decoys = CAGM.Decoys or {} -- [ent] = "flare" | "chaff"
+
+-- Every decoy gets one chance per missile. Returns the decoy that won, if any.
+-- seekerPos/targetPos: geometry, kind: what this seeker can be fooled by, seen: table owned by the missile
+function CAGM.RollDecoys(seekerPos, target, kind, seen, chance)
+	local tpos = CAGM.TargetPos(target)
+	local dir = (tpos - seekerPos):GetNormalized()
+
+	for decoy, dkind in pairs(CAGM.Decoys) do
+		if not IsValid(decoy) then
+			CAGM.Decoys[decoy] = nil
+		elseif dkind == kind and not seen[decoy] then
+			local dpos = decoy:GetPos()
+
+			if dpos:DistToSqr(tpos) < 1200 * 1200 and (dpos - seekerPos):GetNormalized():Dot(dir) > .9 then
+				seen[decoy] = true
+				if math.Rand(0, 1) < chance then return decoy end
+			end
+		end
+	end
+end
+
+---------------------------------------------------------------- radar warning
+CAGM.RWRs = CAGM.RWRs or {} -- [ent] = true
+
+function CAGM.NotifyThreat(target, level, source)
+	if not (IsValid(target) and IsValid(source)) then return end
+
+	for rwr in pairs(CAGM.RWRs) do
+		if not IsValid(rwr) then
+			CAGM.RWRs[rwr] = nil
+		elseif CAGM.SamePlatform(rwr, target) then
+			rwr:RegisterThreat(level, source)
+		end
+	end
+end
+
+-- launchers mounted on the same platform
+function CAGM.GetLaunchers(ent)
+	local out = {}
+
+	for _, l in ipairs(ents.FindByClass("ent_jack_gmod_ezcmlauncher")) do
+		if IsValid(l:GetParent()) and CAGM.SamePlatform(l, ent) then out[#out + 1] = l end
+	end
+
+	return out
+end
+
+concommand.Add("jmod_cagm_countermeasures", function(ply)
+	if not (IsValid(ply) and ply:Alive() and ply:InVehicle()) then return end
+	if (ply.CAGM_NextCM or 0) > CurTime() then return end
+	ply.CAGM_NextCM = CurTime() + .3
+
+	for _, l in ipairs(CAGM.GetLaunchers(ply)) do
+		l:Dispense("flare")
+		l:Dispense("chaff")
+	end
+end, nil, "Fires chaff and flares from every EZ Countermeasure Launcher on the vehicle you are in.")

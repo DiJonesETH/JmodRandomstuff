@@ -1,0 +1,6 @@
+{
+	"title": "JMod CAGM - guidance kits, radar and countermeasures",
+	"type": "weapon",
+	"tags": ["realism", "fun"],
+	"ignore": ["*.git*", "tools/*", "docs/*", "*.md"]
+}

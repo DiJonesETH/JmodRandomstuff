@@ -1,0 +1,372 @@
+local CAGM = JMod.CAGM
+local S, Order = {}, {}
+local function Scenario(name, fn) S[name] = fn Order[#Order + 1] = name end
+function ScenarioNames() return Order end
+function RunScenario(name)
+	math.randomseed(1)
+	local ok, a, b = xpcall(S[name], function(e) return debug.traceback(e, 2) end)
+	if not ok then return false, a end
+	return a, b
+end
+
+local Boom
+local function MakeBomb(class, pos, vel, ang)
+	local b = ents.Create(class)
+	b:SetPos(pos)
+	if ang then b:SetAngles(ang) end
+	b:Spawn()
+	b._phys.mass = b.Mass
+	b:SetState(1)
+	b.Detonate = function(s) if not Boom then Boom = {pos = s:GetPos(), time = CurTime(), vel = s:GetVelocity()} s:Remove() end end
+	-- JMod's PhysicsCollide in short: a hard hit sets an armed bomb off
+	b.OnGroundHit = function(s, d) if s:GetState() == 1 and d.OurOldVelocity:Length() > s.DetSpeed then s:Detonate() end end
+	b._phys.vel = vel or Vector()
+	return b
+end
+
+local function MakeModule(kind, bomb)
+	local m = ents.Create("ent_jack_gmod_ezcagm_" .. kind)
+	m:SetPos(bomb:LocalToWorld(Vector(0, 0, 40)))
+	m:Spawn()
+	m:AttachToBomb(bomb)
+	return m
+end
+
+local function AddMotor(m, class)
+	local r = ents.Create(class)
+	r._mins, r._maxs = Vector(-10, -10, -6), Vector(10, 10, 6)
+	r:SetPos(m:GetPos())
+	r:Spawn()
+	assert(m:AttachMotor(r), "motor refused")
+	return r
+end
+
+-- aligned with +X: nose of a JMod base bomb is +Y
+local EAST = Angle(0, -90, 0)
+
+local function MakeTarget(pos, vel, path, class)
+	local t = ents.Create(class or "lvs_plane")
+	t.LVS = class == nil
+	t:SetPos(pos)
+	t._vel = vel
+	t._path = path or function(s, dt) s:SetPos(s:GetPos() + s._vel * dt) end
+	return t
+end
+
+local function Run(seconds, each)
+	Boom = nil
+	local stop = CurTime() + seconds
+	while CurTime() < stop and not Boom do
+		StepWorld()
+		if each then each() end
+	end
+	return Boom
+end
+
+Scenario("mount geometry", function()
+	local worst = 0
+	for class, info in pairs(CAGM.BombGeometry) do
+		if baseclass.Get(class) then
+			local b = MakeBomb(class, Vector(0, 0, 500), nil, Angle(20, 40, 60))
+			local m = MakeModule("gnss", b)
+			local nose = b:LocalToWorld(info.nose) - b:GetPos()
+			local mf, mu = m:LocalToWorld(Vector(0, 1, 0)) - m:GetPos(), m:GetUp()
+			assert(mf:Dot(nose) > .999, class .. ": module does not look along the nose")
+			local side = b:LocalToWorld(m.Side) - b:GetPos()
+			assert(mu:Dot(side) > .999, class .. ": module lies on its side")
+			local n, c, r = CAGM.GetBombGeometry(b)
+			local d = m:WorldSpaceCenter() - b:LocalToWorld(c)
+			worst = math.max(worst, math.abs(d:Length() - r - 5 * m:GetVisScale()))
+			local mot = AddMotor(m, "ent_jack_gmod_ezrocketmotor")
+			assert(mot:GetUp():Dot(nose) > .999, class .. ": motor thrust is off axis")
+			assert((mot:WorldSpaceCenter() - m:WorldSpaceCenter()):Dot(nose) < -20, "motor is not behind the module")
+			assert(mot.StuckTo == b)
+		end
+	end
+	return worst < .01, "all bombs, offset error " .. math.Round(worst, 4)
+end)
+
+for _, c in ipairs({{"ezbomb", 0}, {"ezsmallbomb", 0}, {"ezbigbomb", 0}, {"ezmoab", 180}, {"ezthermobaricbomb", 90}}) do
+	Scenario("GNSS drop, " .. c[1], function()
+		local b = MakeBomb("ent_jack_gmod_" .. c[1], Vector(0, 0, 5000), Vector(1200, 0, 0), Angle(0, c[2] - 90, 0))
+		local m = MakeModule("gnss", b)
+		local target = Vector(9000, 2500, 0)
+		m:Upload(target)
+		local hit = Run(40)
+		if not hit then return false, "no impact, bomb at " .. tostring(b:GetPos()) end
+		local miss = hit.pos:Distance(target)
+		return miss < 120, string.format("miss %.0f u, %.1f s, %.0f u/s", miss, hit.time, hit.vel:Length())
+	end)
+end
+
+Scenario("GNSS without the kit misses", function()
+	local b = MakeBomb("ent_jack_gmod_ezbomb", Vector(0, 0, 5000), Vector(1200, 0, 0), EAST)
+	local hit = Run(40)
+	return hit.pos:Distance(Vector(9000, 2500, 0)) > 2500, "reference, ballistic impact at " .. tostring(hit.pos)
+end)
+
+Scenario("GNSS hover drop", function()
+	local b = MakeBomb("ent_jack_gmod_ezbomb", Vector(0, 0, 4000), Vector(), EAST)
+	local m = MakeModule("gnss", b)
+	m:Upload(Vector(-1500, 800, 0))
+	local hit = Run(40)
+	local miss = hit and hit.pos:Distance(Vector(-1500, 800, 0)) or 1e9
+	return miss < 150, string.format("miss %.0f u", miss)
+end)
+
+Scenario("GNSS with motor, long range", function()
+	local b = MakeBomb("ent_jack_gmod_ezbomb", Vector(0, 0, 2500), Vector(900, 0, 0), EAST)
+	local m = MakeModule("gnss", b)
+	AddMotor(m, "ent_jack_gmod_ezrocketmotor")
+	local target, top = Vector(26000, -3000, 0), 0
+	m:Upload(target)
+	local hit = Run(60, function() if IsValid(b) then top = math.max(top, b:GetVelocity():Length()) end end)
+	local miss = hit and hit.pos:Distance(target) or 1e9
+	return miss < 200 and top > 2000, string.format("miss %.0f u, top speed %.0f", miss, top)
+end)
+
+Scenario("GNSS motor launch from the ground", function()
+	local b = MakeBomb("ent_jack_gmod_ezbomb", Vector(0, 0, 20), Vector(), EAST)
+	local m = MakeModule("gnss", b)
+	AddMotor(m, "ent_jack_gmod_ezrocketmotor")
+	local target, zmax = Vector(15000, 4000, 0), 0
+	m:Upload(target)
+	m:FireMotor(NULL)
+	local hit = Run(60, function() if IsValid(b) then zmax = math.max(zmax, b:GetPos().z) end end)
+	local miss = hit and hit.pos:Distance(target) or 1e9
+	return miss < 200, string.format("miss %.0f u, apex %.0f, sky at %d", miss, zmax, World.sky)
+end)
+
+Scenario("module stays quiet on a rack", function()
+	local plane = MakeTarget(Vector(0, 0, 4000), Vector(1500, 0, 0))
+	local b = MakeBomb("ent_jack_gmod_ezbomb", Vector(0, 0, 3950), Vector(1500, 0, 0), EAST)
+	constraint.Weld(b, plane)
+	local m = MakeModule("gnss", b)
+	AddMotor(m, "ent_jack_gmod_ezrocketmotor")
+	m:Upload(Vector(12000, 0, 0))
+	Run(3, function() assert(not m.InFlight and m:GetMotor():GetState() < 2, "started on the rack") end)
+	b:Drop(NULL)
+	local hit = Run(40)
+	local miss = hit and hit.pos:Distance(Vector(12000, 0, 0)) or 1e9
+	return miss < 150, string.format("miss %.0f u after release", miss)
+end)
+
+Scenario("unarmed bomb falls unguided", function()
+	local b = MakeBomb("ent_jack_gmod_ezbomb", Vector(0, 0, 3000), Vector(800, 0, 0), EAST)
+	b:SetState(0)
+	local m = MakeModule("gnss", b)
+	m:Upload(Vector(0, 5000, 0))
+	Run(6)
+	return math.abs(b:GetPos().y) < 1 and not m.InFlight, "no guidance"
+end)
+
+Scenario("module can be taken off and mounted again", function()
+	local b = MakeBomb("ent_jack_gmod_ezbomb", Vector(0, 0, 100), Vector(), EAST)
+	b._static = true
+	local m = MakeModule("gnss", b)
+	m:Detach()
+	assert(not IsValid(b.CAGM_Module) and not m:GetMounted())
+	b:Remove()
+	assert(IsValid(m), "detached module was removed with the bomb")
+	local b2 = MakeBomb("ent_jack_gmod_ezbigbomb", Vector(0, 0, 100), Vector(), EAST)
+	World.time = World.time + 5
+	assert(m:TryAttach(b2), "refused")
+	b2:Remove()
+	return not IsValid(m), "mounted module goes with the bomb"
+end)
+
+Scenario("TV/IR hits a driving vehicle", function()
+	local t = MakeTarget(Vector(7000, 600, 20), Vector(350, 250, 0))
+	local b = MakeBomb("ent_jack_gmod_ezbomb", Vector(0, 0, 3500), Vector(1200, 0, 0), EAST)
+	MakeModule("tvir", b)
+	local hit = Run(40)
+	local miss = hit and hit.pos:Distance(CAGM.TargetPos(t)) or 1e9
+	return miss < 200, string.format("miss %.0f u", miss)
+end)
+
+Scenario("TV/IR finds an NPC", function()
+	local t = MakeTarget(Vector(5000, -500, 10), Vector(0, 0, 0), nil, "npc_test")
+	t._IsNPC = true
+	local b = MakeBomb("ent_jack_gmod_ezsmallbomb", Vector(0, 0, 3000), Vector(1000, 0, 0), EAST)
+	MakeModule("tvir", b)
+	local hit = Run(40)
+	local miss = hit and hit.pos:Distance(CAGM.TargetPos(t)) or 1e9
+	return miss < 200, string.format("miss %.0f u", miss)
+end)
+
+Scenario("TV/IR ignores the aircraft it was dropped from", function()
+	local plane = MakeTarget(Vector(0, 0, 4000), Vector(1200, 0, 0))
+	local b = MakeBomb("ent_jack_gmod_ezbomb", Vector(0, 0, 3940), Vector(1200, 0, 0), EAST)
+	constraint.Weld(b, plane)
+	local m = MakeModule("tvir", b)
+	Run(3)
+	b:Drop(NULL)
+	Run(4, function() assert(m.Prey ~= plane, "locked its carrier") end)
+	return true, "carrier excluded"
+end)
+
+local function RadarShot(motor, target, fly, bombClass)
+	local radar = ents.Create("ent_jack_gmod_ezsarhradar")
+	radar:SetPos(Vector(0, 0, 18))
+	radar:Spawn()
+	radar:TurnOn(NULL)
+	local b = MakeBomb(bombClass or "ent_jack_gmod_ezsmallbomb", Vector(200, 0, 20), Vector(), EAST)
+	local m = MakeModule("sarh", b)
+	AddMotor(m, motor)
+	m:SetRadar(radar)
+	Run(1.2)
+	assert(#radar.Contacts > 0, "radar sees nothing")
+	assert(radar:TryLock(target), "no lock")
+	assert(m:FireMotor(NULL), "no launch")
+	local top, best = 0, 1e9
+	local t0 = CurTime()
+	local hit = Run(fly or 15, function()
+		if IsValid(b) then
+			top = math.max(top, b:GetVelocity():Length())
+			best = math.min(best, b:GetPos():Distance(CAGM.TargetPos(target)))
+		end
+	end)
+	return hit, best, top, hit and hit.time - t0, radar, m
+end
+
+for _, motor in ipairs({"ent_jack_gmod_ezrocketmotor", "ent_jack_gmod_ezrocketmotor_he"}) do
+	Scenario("SARH vs crossing aircraft, " .. motor:sub(15), function()
+		local t = MakeTarget(Vector(7000, -5000, 4000), Vector(0, 1100, 0))
+		local hit, best, top, time = RadarShot(motor, t)
+		return hit ~= nil and best < 260, string.format("closest %.0f u, top speed %.0f, %s s", best, top, time and math.Round(time, 1) or "-")
+	end)
+end
+
+Scenario("SARH vs weaving aircraft", function()
+	local t = MakeTarget(Vector(9000, 0, 3500), Vector(-900, 0, 0), function(s, dt)
+		s._t = (s._t or 0) + dt
+		s._vel = Vector(-900, math.sin(s._t * 1.5) * 700, 0)
+		s:SetPos(s:GetPos() + s._vel * dt)
+	end)
+	local hit, best = RadarShot("ent_jack_gmod_ezrocketmotor_he", t)
+	return hit ~= nil and best < 260, string.format("closest %.0f u", best)
+end)
+
+Scenario("radar ignores what stands on the ground", function()
+	MakeTarget(Vector(3000, 0, 15), Vector())
+	local radar = ents.Create("ent_jack_gmod_ezsarhradar")
+	radar:SetPos(Vector(0, 0, 18))
+	radar:Spawn()
+	radar:TurnOn(NULL)
+	Run(1.5)
+	return #radar.Contacts == 0, "0 contacts"
+end)
+
+Scenario("losing the lock loses the target", function()
+	local t = MakeTarget(Vector(12000, -4000, 4000), Vector(0, 900, 0))
+	local r = ents.Create("ent_jack_gmod_ezsarhradar")
+	r:SetPos(Vector(0, 0, 18)) r:Spawn() r:TurnOn(NULL)
+	local b = MakeBomb("ent_jack_gmod_ezbomb", Vector(200, 0, 20), Vector(), EAST)
+	local m = MakeModule("sarh", b)
+	AddMotor(m, "ent_jack_gmod_ezrocketmotor")
+	m:SetRadar(r)
+	Run(1.2)
+	assert(r:TryLock(t) and m:FireMotor(NULL))
+	Run(1)
+	assert(IsValid(m.Prey), "was not guiding")
+	r:TurnOff()
+	Run(.3)
+	return m.Prey == nil or not IsValid(m.Prey), "missile is blind without illumination"
+end)
+
+Scenario("RWR reports and dispenses", function()
+	local t = MakeTarget(Vector(9000, -3000, 4000), Vector(0, 900, 0))
+	local rwr, l = ents.Create("ent_jack_gmod_ezrwr"), ents.Create("ent_jack_gmod_ezcmlauncher")
+	for _, e in ipairs({rwr, l}) do e:SetPos(t:GetPos()) e:Spawn() e:SetParent(t) end
+	local seen, before = {}, l:GetFlares()
+	local radar = ents.Create("ent_jack_gmod_ezsarhradar")
+	radar:SetPos(Vector(0, 0, 18)) radar:Spawn()
+	Run(.5)
+	assert(rwr:GetLevel() == 0, "false alarm")
+	radar:TurnOn(NULL)
+	Run(.8)
+	seen[1] = rwr:GetLevel()
+	assert(radar:TryLock(t))
+	Run(.5)
+	seen[2] = rwr:GetLevel()
+	assert(l:GetFlares() == before, "dispensed without a launch")
+	local b = MakeBomb("ent_jack_gmod_ezsmallbomb", Vector(200, 0, 20), Vector(), EAST)
+	local m = MakeModule("sarh", b)
+	AddMotor(m, "ent_jack_gmod_ezrocketmotor")
+	m:SetRadar(radar)
+	assert(m:FireMotor(NULL))
+	Run(1.5)
+	seen[3] = rwr:GetLevel()
+	local decoys = #ents.FindByClass("ent_jack_gmod_ezcagm_decoy")
+	return seen[1] == 1 and seen[2] == 2 and seen[3] == 3 and decoys >= 4, string.format("levels %d %d %d, %d decoys out, flares left %d", seen[1], seen[2], seen[3], decoys, l:GetFlares())
+end)
+
+Scenario("chaff and flares pull missiles away sometimes", function()
+	local fooled, n = {chaff = 0, flare = 0}, 4000
+	for kind, chance in pairs({chaff = .25, flare = .3}) do
+		local t = MakeTarget(Vector(5000, 0, 3000), Vector())
+		local d = ents.Create("ent_jack_gmod_ezcagm_decoy")
+		d.DecoyKind = kind
+		d:SetPos(Vector(5100, 100, 2950))
+		d:Spawn()
+		for _ = 1, n do if CAGM.RollDecoys(Vector(0, 0, 3000), t, kind, {}, chance) == d then fooled[kind] = fooled[kind] + 1 end end
+		assert(not CAGM.RollDecoys(Vector(0, 0, 3000), t, kind == "chaff" and "flare" or "chaff", {}, 1), "wrong decoy type worked")
+		d:Remove()
+	end
+	return math.abs(fooled.chaff / n - .25) < .03 and math.abs(fooled.flare / n - .3) < .03, string.format("chaff %.2f, flare %.2f", fooled.chaff / n, fooled.flare / n)
+end)
+
+Scenario("defended aircraft survives part of the attacks", function()
+	local hits, shots = 0, 12
+	for i = 1, shots do
+		local t = MakeTarget(Vector(9000, -3000, 4000), Vector(0, 1000, 0))
+		for _, c in ipairs({"ent_jack_gmod_ezrwr", "ent_jack_gmod_ezcmlauncher"}) do
+			local e = ents.Create(c)
+			e:SetPos(t:GetPos()) e:Spawn() e:SetParent(t)
+		end
+		local hit, best = RadarShot("ent_jack_gmod_ezrocketmotor", t, 12)
+		if hit and best < 260 then hits = hits + 1 end
+		for _, e in ents.Iterator() do e:Remove() end
+	end
+	return hits > 0 and hits < shots, hits .. " of " .. shots .. " missiles hit through chaff"
+end)
+
+Scenario("bomb bay remembers the module", function()
+	local real = ents.Create("ent_jack_gmod_ezbombbay")
+	real:SetPos(Vector(0, 0, 3000))
+	real.Bombs, real.UpdateWireOutputs = {}, function() end
+	real:PhysicsInit()
+	real._static = true
+	constraint.NoCollide = function() return NULL end
+	local b = MakeBomb("ent_jack_gmod_ezsmallbomb", Vector(0, 0, 3000), Vector(), EAST)
+	b._IsPlayerHolding = true
+	b.EZbombBaySize = b.EZbombBaySize or 20
+	local m = MakeModule("gnss", b)
+	AddMotor(m, "ent_jack_gmod_ezrocketmotor")
+	m:Upload(Vector(100, 200, 0))
+	real:LoadBomb(b)
+	real:LoadBomb(b)
+	assert(#real.Bombs == 1, "loaded " .. #real.Bombs)
+	Run(.5)
+	assert(not IsValid(b) and not IsValid(m))
+	real:BombRelease(1, true, NULL)
+	local out = ents.FindByClass("ent_jack_gmod_ezsmallbomb")[1]
+	assert(IsValid(out) and IsValid(out.CAGM_Module), "module is gone")
+	assert(out.CAGM_Module:GetTarget() == Vector(100, 200, 0) and IsValid(out.CAGM_Module:GetMotor()), "settings are gone")
+	return true, "module, motor and coordinates survive"
+end)
+
+Scenario("every item has a workbench recipe", function()
+	local cfg = {Craftables = {}}
+	hook.Run("JMod_PostLuaConfigLoad", cfg)
+	local by, n = {}, 0
+	for name, r in pairs(cfg.Craftables) do
+		assert(r.craftingType == "workbench" and r.description and next(r.craftingReqs), name)
+		assert(baseclass.Get(r.results), "no such entity " .. r.results)
+		assert(baseclass.Get(r.results).PrintName == name, name .. " differs from the PrintName")
+		by[r.results] = true
+		n = n + 1
+	end
+	for _, c in ipairs({"ezcagm_gnss", "ezcagm_tvir", "ezcagm_sarh", "ezrocketmotor_he", "ezgnssterminal", "ezsarhradar", "ezrwr", "ezcmlauncher"}) do assert(by["ent_jack_gmod_" .. c], c) end
+	return true, n .. " recipes"
+end)
