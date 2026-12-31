@@ -123,6 +123,23 @@ function CAGM.ShouldFuse(pos, vel, tpos, tvel, dt, radius)
 	return (r + v * math.max(t, 0)):Length() < radius
 end
 
+-- distance from a point to the bounding box of an entity
+function CAGM.HullDistance(ent, pos)
+	local p, mins, maxs = ent:WorldToLocal(pos), ent:OBBMins(), ent:OBBMaxs()
+
+	return p:Distance(Vector(math.Clamp(p.x, mins.x, maxs.x), math.Clamp(p.y, mins.y, maxs.y), math.Clamp(p.z, mins.z, maxs.z)))
+end
+
+-- closer to the hull than radius now, or slipping past it before the next tick. relVel: own velocity minus the target's
+function CAGM.HullFuse(ent, pos, relVel, dt, radius)
+	if CAGM.HullDistance(ent, pos) <= radius then return true end
+	local vv = relVel:LengthSqr()
+	if vv < 1 then return false end
+	local t = (CAGM.TargetPos(ent) - pos):Dot(relVel) / vv
+
+	return t > 0 and t < dt and CAGM.HullDistance(ent, pos + relVel * t) <= radius
+end
+
 ---------------------------------------------------------------- bombs
 -- duplicated bombs carry a reference to the module of the original, hence the second check
 function CAGM.GetModule(bomb)

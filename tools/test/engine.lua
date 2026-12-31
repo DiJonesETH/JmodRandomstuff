@@ -83,7 +83,7 @@ function FrameTime() return World.dt end
 physenv = {GetGravity = function() return World.gravity end, _s = {MaxVelocity = 4000}, GetPerformanceSettings = function() return physenv._s end, SetPerformanceSettings = function(s) physenv._s = s end}
 MASK_SOLID, MASK_SOLID_BRUSHONLY = 1, 2
 util = {
-	AddNetworkString = function() end, Effect = function() end, BlastDamage = function() end, ScreenShake = function() end, Decal = function() end,
+	AddNetworkString = function() end, Effect = function() end, BlastDamage = function() end, BlastDamageInfo = function(d, pos, r) World.blast = {pos = pos, radius = r} end, ScreenShake = function() end, Decal = function() end,
 	GetSurfaceData = function() end,
 	TraceLine = function(t)
 		local a, b = t.start, t.endpos
@@ -261,6 +261,8 @@ bit = bit or require("bit")
 function CreateConVar(_, d) return {GetFloat = function() return tonumber(d) end, GetBool = function() return tonumber(d) ~= 0 end} end
 function GetConVar() return {GetFloat = function() return 600 end} end
 EffectData = function() return setmetatable({}, {__index = function() return function() end end}) end
+DamageInfo = EffectData
+DMG_BLAST = 64
 language = {Add = function() end}
 function ErrorNoHalt(m) error(m) end
 FCVAR_ARCHIVE, FCVAR_REPLICATED, FCVAR_NOTIFY = 1, 2, 4

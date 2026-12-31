@@ -1,4 +1,4 @@
--- EZ HE Rocket that flies straight at the airborne vehicle its terminal has locked
+-- EZ HE Rocket that heads off the airborne vehicle its terminal has locked and explodes next to it
 AddCSLuaFile()
 ENT.Type = "anim"
 ENT.Base = "ent_jack_gmod_ezherocket"
@@ -8,7 +8,7 @@ ENT.PrintName = "EZ HE Rocket Guided"
 ENT.Spawnable = false
 ENT.AdminSpawnable = false
 ENT.JModEZstorable = true
-ENT.FuelBurn = 4
+ENT.FuelBurn = 1.25 -- the motor runs for 10 / FuelBurn seconds
 ENT.ThrustForce = 120000
 ENT.FuseTime = 20
 ENT.Mass = 40
@@ -23,7 +23,10 @@ ENT.DecoyChance = .08
 ENT.IRCMChance = 0
 ENT.UsesRadar = true
 ENT.MaxSpeed = 3200
-ENT.FuseRadius = 110
+ENT.FuseRadius = 262 -- 5 meters (1 unit = 0.75 inch) between the rocket and the hull of the target
+-- the stock warhead only reaches 300 units, that would be a scratch at fuse distance
+ENT.AirburstDamage = 300
+ENT.AirburstRadius = 700
 
 ENT.Flight = {
 	Stall = 500,
@@ -118,6 +121,30 @@ if SERVER then
 		return self.Main
 	end
 
+	-- where to fly to: ahead of the target, to the place where both meet
+	function ENT:AimPoint(pos, vel, tpos, tvel, boosting)
+		local spd = vel:Length()
+		-- still accelerating: count on the speed it is going to have
+		if boosting then spd = math.max(spd, self.MaxSpeed * .8) end
+		local lead = CAGM.LeadPoint(pos, math.max(spd, 200), tpos, tvel)
+		-- a diving target will not go through the ground
+		local tr = util.TraceLine({start = tpos, endpos = lead, mask = MASK_SOLID_BRUSHONLY})
+
+		return tr.Hit and tr.HitPos or lead
+	end
+
+	function ENT:Airburst()
+		local pos, owner = self:GetPos(), JMod.GetEZowner(self)
+		self:Detonate()
+		local dmg = DamageInfo()
+		dmg:SetDamage(self.AirburstDamage)
+		dmg:SetDamageType(DMG_BLAST)
+		dmg:SetDamagePosition(pos)
+		dmg:SetAttacker(IsValid(owner) and owner or game.GetWorld())
+		dmg:SetInflictor(game.GetWorld())
+		util.BlastDamageInfo(dmg, pos, self.AirburstRadius)
+	end
+
 	function ENT:Fly()
 		local now = CurTime()
 		local dt = math.Clamp(now - self.LastFly, 0, .1)
@@ -169,10 +196,11 @@ if SERVER then
 
 		if IsValid(prey) then
 			local tpos = CAGM.TargetPos(prey)
-			local aim = (tpos - pos):GetNormalized()
+			local tvel = CAGM.TargetVel(prey)
+			local aim = (self:AimPoint(pos, vel, tpos, tvel, boosting) - pos):GetNormalized()
 
-			if now - self.LaunchTime > .5 and CAGM.ShouldFuse(pos, vel, tpos, CAGM.TargetVel(prey), dt, self.FuseRadius + math.min(prey:BoundingRadius() * .5, 150)) then
-				self:Detonate()
+			if now - self.LaunchTime > .5 and CAGM.HullFuse(prey, pos, vel - tvel, dt, self.FuseRadius) then
+				self:Airburst()
 
 				return
 			end
@@ -223,7 +251,7 @@ elseif CLIENT then
 		m:Rotate(Angle(0, 90, 0))
 		CAGM.DrawPart(self, CAGM.GetModel(self.MeshName), m)
 		if self:GetState() ~= STATE_LAUNCHED then return end
-		self.FlameUntil = self.FlameUntil or CurTime() + 2.5
+		self.FlameUntil = self.FlameUntil or CurTime() + 10 / self.FuelBurn
 		if self.FlameUntil < CurTime() then return end
 		local pos, back = self:GetPos(), self:GetRight()
 		render.SetMaterial(Glow)

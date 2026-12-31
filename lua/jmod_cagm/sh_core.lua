@@ -238,7 +238,7 @@ local function Recipes()
 				[R.ADVANCEDPARTS] = 1
 			},
 			category = "Explosives",
-			description = "Flies at the airborne vehicle locked by the linked EZ SARH Radar. Needs the lock until impact."
+			description = "Heads off the airborne vehicle locked by the linked EZ SARH Radar. Needs the lock until it explodes 5 m from the target."
 		},
 		["EZ HE Rocket ARH"] = {
 			results = "ent_jack_gmod_ezherocket_arh",
@@ -262,7 +262,7 @@ local function Recipes()
 				[R.GLASS] = 10
 			},
 			category = "Explosives",
-			description = "Flies at the airborne vehicle locked by the linked EZ IR Terminal. Can be fooled by flares and IRCM."
+			description = "Heads off the airborne vehicle locked by the linked EZ IR Terminal. Can be fooled by flares and IRCM."
 		},
 		["EZ IR Terminal"] = {
 			results = "ent_jack_gmod_ezirterminal",

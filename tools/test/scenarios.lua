@@ -427,16 +427,46 @@ local function RocketShot(kind, term, setup, cutAfter)
 	k.Detonate = function(s) if not Boom then Boom = {pos = s:GetPos()} s:Remove() end end
 	assert(k:FireMotor(NULL), "no launch")
 	local best, t0 = 1e9, CurTime()
+	World.blast = nil
 	local hit = Run(12, function()
 		if cutAfter and CurTime() - t0 > cutAfter then r:TurnOff() end
-		if IsValid(k) then best = math.min(best, k:GetPos():Distance(CAGM.TargetPos(t))) end
+		if IsValid(k) then best = math.min(best, CAGM.HullDistance(t, k:GetPos())) end
 	end)
-	return hit ~= nil and best < 220, string.format("closest %.0f u", best)
+	if hit then best = CAGM.HullDistance(t, hit.pos) assert(World.blast and World.blast.radius > best, "blast does not reach") end
+	return hit ~= nil and best > 190 and best <= 263, string.format("%.0f u from the hull, %.1f s", best, CurTime() - t0)
 end
 
 Scenario("HE Rocket SARH hits an airborne vehicle", function() return RocketShot("sarh", "ezsarhradar") end)
 Scenario("HE Rocket ARH hits an airborne vehicle", function() return RocketShot("arh", "ezsarhradar") end)
 Scenario("HE Rocket IR hits an airborne vehicle", function() return RocketShot("ir", "ezirterminal") end)
+Scenario("HE rockets fly ahead of the target", function()
+	local r = Terminal("ezsarhradar")
+	local t = MakeTarget(Vector(9000, -3000, 3000), Vector(0, 1200, 0))
+	local k = ents.Create("ent_jack_gmod_ezherocket_arh")
+	k:SetPos(Vector(200, 0, 20)) k:SetAngles(EAST) k:Spawn() k._phys.mass = k.Mass
+	k:SetRadar(r)
+	Run(1.2)
+	assert(r:TryLock(t) and k:FireMotor(NULL))
+	k.Detonate = function(s) Boom = {pos = s:GetPos()} s:Remove() end
+	Run(1.5)
+	local pos, vel, at = k:GetPos(), k:GetVelocity():GetNormalized(), CAGM.TargetPos(t)
+	-- how far along the target's course the rocket is pointing once it is as far out as the target
+	local ahead = (pos + vel * ((at.x - pos.x) / vel.x)).y - at.y
+	assert(ahead > 1000, "points " .. ahead .. " u ahead")
+	return Run(10) ~= nil, string.format("points %.0f u ahead of it", ahead)
+end)
+
+Scenario("HE rocket motor burns for 8 seconds", function()
+	local k = ents.Create("ent_jack_gmod_ezherocket_ir")
+	k:SetPos(Vector(0, 0, 3000)) k:SetAngles(EAST) k:Spawn() k._phys.mass = k.Mass
+	k:SetState(1) k:Launch()
+	k.Detonate = function(s) s:Remove() end
+	World.gravity = Vector()
+	local t0, out = CurTime()
+	Run(12, function() if not out and k.FuelLeft <= 0 then out = CurTime() - t0 end end)
+	return out and math.abs(out - 8) < .1, string.format("%.2f s", out or -1)
+end)
+
 Scenario("ARH goes on without the lock, SARH does not", function()
 	local a, am = RocketShot("arh", "ezsarhradar", nil, .5)
 	for _, e in ents.Iterator() do e:Remove() end
