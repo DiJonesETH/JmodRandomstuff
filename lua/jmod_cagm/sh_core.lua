@@ -181,6 +181,50 @@ local function Recipes()
 			category = "Other",
 			description = "Straps to any EZ bomb. Lights up in the air after the drop and holds a constant speed while it has fuel. Comes empty, fill it from an EZ Fuel Can."
 		},
+		["EZ 500cc 4-Stroke Engine"] = {
+			results = "ent_jack_gmod_ezpistonengine",
+			craftingReqs = {
+				[R.BASICPARTS] = 40,
+				[R.PRECISIONPARTS] = 5,
+				[R.STEEL] = 20,
+				[R.ALUMINUM] = 20
+			},
+			category = "Other",
+			description = "Boxer engine with a pusher propeller. Slow, runs two minutes on one EZ Fuel Can. Only strong enough for bombs smaller and lighter than the EZ Bomb. Starts in the air after the drop."
+		},
+		["EZ Turbojet Engine"] = {
+			results = "ent_jack_gmod_ezturbojet",
+			craftingReqs = {
+				[R.BASICPARTS] = 50,
+				[R.PRECISIONPARTS] = 20,
+				[R.STEEL] = 30,
+				[R.TITANIUM] = 10
+			},
+			category = "Other",
+			description = "Handles bombs up to the EZ Bomb and EZ Nuke, 45 seconds on one EZ Fuel Can. Too weak for the EZ Big Bomb and bigger, use a ramjet there. Starts in the air after the drop."
+		},
+		["EZ Rocket Launcher"] = {
+			results = "ent_jack_gmod_ezrocketlauncher",
+			craftingReqs = {
+				[R.BASICPARTS] = 100,
+				[R.PRECISIONPARTS] = 20,
+				[R.STEEL] = 60,
+				[R.COPPER] = 20
+			},
+			category = "Machines",
+			description = "Turntable for four EZ HE Rockets. Link it to an EZ SARH Radar or EZ IR Terminal: it follows the locked target and fires from the terminal."
+		},
+		["EZ Vertical Rocket Launcher"] = {
+			results = "ent_jack_gmod_ezrocketlauncher_v",
+			craftingReqs = {
+				[R.BASICPARTS] = 100,
+				[R.PRECISIONPARTS] = 20,
+				[R.STEEL] = 80,
+				[R.COPPER] = 20
+			},
+			category = "Machines",
+			description = "Four vertical cells for guided EZ HE Rockets. Needs no aiming, fires in every direction from an EZ SARH Radar or EZ IR Terminal."
+		},
 		["EZ GNSS Terminal"] = {
 			results = "ent_jack_gmod_ezgnssterminal",
 			craftingReqs = {

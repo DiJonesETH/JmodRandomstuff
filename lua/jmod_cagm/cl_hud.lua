@@ -182,7 +182,9 @@ function CAGM.FindModules(ent, class, extra)
 		if isstring(c) and (not istable(class) or class[c] == true) then
 			for _, m in ipairs(ents.FindByClass(c)) do
 				local near = m:GetPos():DistToSqr(ent:GetPos()) <= CAGM.LINK_RANGE ^ 2
-				if near or (extra and extra(m)) then out[#out + 1] = m end
+				local parent = m:GetParent() -- rockets on a launcher are fired through the launcher
+				local loaded = IsValid(parent) and parent.IsRocketLauncher
+				if not loaded and (near or (extra and extra(m))) then out[#out + 1] = m end
 			end
 		end
 	end

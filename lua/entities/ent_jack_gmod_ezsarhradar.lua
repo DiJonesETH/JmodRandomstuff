@@ -23,7 +23,9 @@ ENT.StaticPerfSpecs = {
 ENT.LinkClasses = {
 	ent_jack_gmod_ezcagm_sarh = true,
 	ent_jack_gmod_ezherocket_sarh = true,
-	ent_jack_gmod_ezherocket_arh = true
+	ent_jack_gmod_ezherocket_arh = true,
+	ent_jack_gmod_ezrocketlauncher = true,
+	ent_jack_gmod_ezrocketlauncher_v = true
 }
 ENT.Emits = true -- seen by RWRs
 ENT.HintKey = "cagm hint radar"

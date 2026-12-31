@@ -36,7 +36,10 @@ CAGM.DecalRects = {
 	rocket_arh = {.5, .25, .5, .0625, "decals2"},
 	rocket_ir = {0, .3125, .5, .0625, "decals2"},
 	designator = {.5, .3125, .5, .0625, "decals2"},
-	ramjet = {0, .375, .5, .0625, "decals2"}
+	ramjet = {0, .375, .5, .0625, "decals2"},
+	piston = {.5, .375, .5, .0625, "decals2"},
+	turbojet = {0, .4375, .5, .0625, "decals2"},
+	launcher = {.5, .4375, .5, .0625, "decals2"}
 }
 
 ---------------------------------------------------------------- builder
@@ -491,6 +494,199 @@ CAGM.Models.ramjet = function()
 	local w = NewBuilder()
 	w:wrapX("ramjet", -5, 10, 4.63, .33)
 	b:add(w, o)
+	return b.mats
+end
+
+-- 500cc boxer engine on a tall pylon, axle at z = 8 so that the propeller clears the bomb
+CAGM.Models.piston = function()
+	local b = NewBuilder()
+	local o = {0, 0, 8}
+	-- pylon
+	b:loft("metal_dark", {{-12, 1.6, -5, 5, .4}, {9, 1.6, -5, 5, .4}})
+	b:box("rubber", -10, -3.4, -5, -6, 3.4, -4.2)
+	b:box("rubber", 4, -3.4, -5, 8, 3.4, -4.2)
+	-- crankcase, gearbox, shaft
+	b:revolve("metal_bare", "x", o, {{-15, 0}, {-15, 2.6}, {-12, 3.6}, {-11, 4}, {5, 4}, {6.5, 3}, {6.5, 0}}, 22)
+	b:cyl("metal_dark", "x", {0, 0, 8}, -20.5, -15, 1.3, 1.9, 14)
+	for _, x in ipairs({-11, 4.6}) do b:cyl("metal_dark", "x", {x, 0, 8}, -.35, .35, 4.35, nil, 22) end
+	-- two cylinders with cooling fins, heads, spark plugs and exhausts
+	for s = -1, 1, 2 do
+		local x = s * 1.4 - 3.4 -- boxer cylinders are never exactly opposite
+		b:cyl("metal_dark", "y", {x, 0, 8}, math.min(s * 3, s * 10), math.max(s * 3, s * 10), 2.5, nil, 18)
+		for i = 0, 6 do b:cyl("metal_bare", "y", {x, s * (4.4 + i * .75), 8}, -.16, .16, 3.5, nil, 18) end
+		b:box("metal_bare", x - 3, math.min(s * 9.6, s * 11.4), 5, x + 3, math.max(s * 9.6, s * 11.4), 11)
+		b:box("paint_red", x - 2.4, math.min(s * 11.4, s * 12.2), 5.8, x + 2.4, math.max(s * 11.4, s * 12.2), 10.2)
+		b:cyl("ceramic", "z", {x, s * 10.5, 11}, 0, 1.3, .35, nil, 8)
+		b:cyl("rubber", "z", {x, s * 10.5, 12.1}, 0, .8, .5, nil, 8)
+		b:cyl("rust", "z", {x, s * 10.5, 2.6}, 0, 2.5, .8, nil, 10)
+		b:cyl("rust", "x", {0, s * 10.5, 2.8}, -13, x + .8, .9, nil, 12)
+		b:revolve("scorched", "x", {0, s * 10.5, 2.8}, {{-13.05, .7}, {-11, .6}, {-10.9, 0}}, 12, {flip = true})
+	end
+	-- carburetor with an air filter
+	b:cyl("metal_dark", "z", {-1, 0, 11.6}, 0, 1.6, 1.2, nil, 12)
+	b:cyl("rubber", "z", {-1, 0, 13.2}, 0, 1.9, 2.3, nil, 18)
+	b:cyl("metal_bare", "z", {-1, 0, 15.1}, 0, .35, 2.45, nil, 18)
+	-- fuel tank in front
+	b:revolve("paint_olive", "x", o, {{7, 0}, {7, 3.6}, {8, 4.3}, {17, 4.3}, {21, 3.2}, {23, 1.6}, {23.6, 0}}, 24)
+	b:box("metal_dark", 6.5, -1.6, 3.4, 9, 1.6, 5.2)
+	b:cyl("paint_red", "z", {14, 0, 12.1}, 0, .9, 1.1, nil, 6)
+	local w = NewBuilder()
+	w:wrapX("piston", 8, 17, 4.33, .24)
+	b:add(w, o)
+	return b.mats
+end
+
+-- three twisted blades in the YZ plane
+CAGM.Models.piston_prop = function()
+	local b = NewBuilder()
+	b:revolve("metal_bare", "x", {0, 0, 0}, {{-3, 0}, {-2.4, .9}, {-1, 1.6}, {1, 1.7}, {1, 0}}, 18)
+	local secs = {{1.2, .8, 48}, {3.5, 1.15, 38}, {7, 1.05, 26}, {10, .75, 19}, {11.5, .35, 16}} -- radius, half chord, pitch
+	for k = 0, 2 do
+		local a = k * 2 * pi / 3
+		local c, s = cos(a), sin(a)
+		local function P(r, chord, pitch, t)
+			local x, y = chord * sin(pitch) + t * cos(pitch), chord * cos(pitch) - t * sin(pitch)
+			return V(x, c * y - s * r, s * y + c * r)
+		end
+		for i = 1, #secs - 1 do
+			local p, q = secs[i], secs[i + 1]
+			local pa, qa = p[3] * pi / 180, q[3] * pi / 180
+			local mat = i == #secs - 1 and "paint_red" or "metal_dark"
+			for side = -1, 1, 2 do
+				local t = .14 * side
+				local A, Bb, C, D = P(p[1], -p[2], pa, t), P(p[1], p[2], pa, t), P(q[1], q[2], qa, t), P(q[1], -q[2], qa, t)
+				if side < 0 then b:quad(mat, A, D, C, Bb) else b:quad(mat, A, Bb, C, D) end
+			end
+		end
+	end
+	return b.mats
+end
+
+-- turbojet nacelle: wide intake with a separate fan, accessory boxes, exhaust cone
+CAGM.Models.turbojet = function()
+	local b = NewBuilder()
+	local o = {0, 0, 1.2}
+	b:revolve("paint_white", "x", o, {{-15, 4.4}, {-10, 5.6}, {8, 5.9}, {17, 5.7}, {20, 5.1}}, 30)
+	b:revolve("metal_bare", "x", o, {{20, 5.1}, {21, 4.8}, {21.2, 4.5}, {20.8, 4.3}}, 30)
+	b:revolve("metal_dark", "x", o, {{12.5, 0}, {12.6, 4.9}, {20.8, 4.3}}, 30, {flip = true})
+	-- hot section
+	b:revolve("rust", "x", o, {{-21, 3.5}, {-15, 4.4}}, 30)
+	b:revolve("scorched", "x", o, {{-21, 3.3}, {-15, 4.1}, {-14.9, 0}}, 30, {flip = true})
+	b:revolve("metal_bare", "x", o, {{-21, 3.5}, {-21, 3.3}}, 30)
+	b:revolve("scorched", "x", o, {{-23.5, 0}, {-20, 1.2}, {-15, 2.2}}, 18)
+	for _, x in ipairs({-10, 8, 16.6}) do b:cyl("metal_dark", "x", {x, 0, 1.2}, -.35, .35, 6, nil, 30) end
+	-- pylon
+	b:box("metal_dark", -12, -1.7, -5, 12, 1.7, -4)
+	b:box("rubber", -10, -3.6, -5, -6, 3.6, -4.1)
+	b:box("rubber", 4, -3.6, -5, 8, 3.6, -4.1)
+	-- starter, fuel control and filler on top
+	b:box("metal_dark", -7, -2, 6, -1, 2, 8.2)
+	b:cyl("metal_bare", "x", {0, 1, 7.6}, -1, 5.5, .8, nil, 12)
+	b:cyl("rubber", "x", {0, -1, 7.2}, -1, 8, .35, nil, 8)
+	b:cyl("metal_bare", "z", {10, 0, 6.9}, 0, .6, 1.5, nil, 14)
+	b:cyl("paint_red", "z", {10, 0, 7.5}, 0, .5, 1.1, nil, 6)
+	local w = NewBuilder()
+	w:wrapX("turbojet", -9, 7, 5.98, .28)
+	b:add(w, o)
+	return b.mats
+end
+
+CAGM.Models.turbojet_fan = function()
+	local b = NewBuilder()
+	b:revolve("metal_bare", "x", {0, 0, 0}, {{-1.4, 1.5}, {0, 1.5}, {1.6, 1.1}, {3.2, .4}, {3.6, 0}}, 18)
+	for k = 0, 13 do
+		local a = k * 2 * pi / 14
+		local c, s = cos(a), sin(a)
+		local function P(x, y, r) return V(x, c * y - s * r, s * y + c * r) end
+		local A, Bb, C, D = P(-.9, -.25, 1.3), P(.6, .2, 1.3), P(.5, .6, 4.4), P(-.9, -.4, 4.4)
+		b:quad("metal_bare", A, Bb, C, D)
+		b:quad("metal_bare", D, C, Bb, A)
+	end
+	return b.mats
+end
+
+---------------------------------------------------------------- rocket launchers
+CAGM.Models.launcher_base = function()
+	local b = NewBuilder()
+	b:box("paint_olive", -16.5, -16.5, -15.5, 16.5, 16.5, 9)
+	b:box("metal_dark", -17.6, -17.6, -17.8, 17.6, 17.6, -15.5)
+	for sx = -1, 1, 2 do
+		for sy = -1, 1, 2 do
+			b:box("rubber", sx * 16 - 1.8, sy * 16 - 1.8, -17.9, sx * 16 + 1.8, sy * 16 + 1.8, -12)
+			b:cyl("metal_bare", "z", {sx * 14, sy * 14, 9}, 0, .5, .8, nil, 6)
+		end
+	end
+	-- turntable, mast
+	b:cyl("metal_dark", "z", {0, 0, 9}, 0, 2.5, 14.5, 13.8, 32)
+	b:cyl("metal_bare", "z", {0, 0, 11.5}, 0, 1, 12.5, nil, 32)
+	b:cyl("paint_olive", "z", {0, 0, 12.5}, 0, 10, 8.5, 5.5, 24)
+	b:cyl("paint_olive", "z", {0, 0, 22.5}, 0, 20, 5.5, 4.6, 24)
+	b:cyl("metal_dark", "z", {0, 0, 22}, 0, 1.2, 6.2, nil, 24)
+	for s = -1, 1, 2 do
+		b:decal("launcher", {0, s * 16.55, 4}, {-13 * s, 0, 0}, {0, 0, 1.7})
+		b:decal("vent", {0, s * 16.55, -7}, {-9 * s, 0, 0}, {0, 0, 4.5})
+	end
+	b:decal("hazard", {16.55, 0, -12}, {0, 14, 0}, {0, 0, 1.4})
+	b:box("metal_dark", 16.5, -10, -4, 17.7, 10, 7) -- plate for the counter
+	b:decal("ports", {-16.55, 0, 0}, {0, -9, 0}, {0, 0, 4.5})
+	return b.mats
+end
+
+-- origin on the elevation axle, rockets sit at y = +-9, z = +-9
+CAGM.Models.launcher_head = function()
+	local b = NewBuilder()
+	b:cyl("metal_dark", "y", {0, 0, 0}, -6.5, 6.5, 5.2, nil, 24)
+	b:loft("paint_olive", {{-26, 2.8, -2.6, 2.6, .8}, {-22, 3.6, -3, 3, .8}, {24, 3.6, -3, 3, .8}, {30, 2.4, -2.2, 2.2, .8}}, "metal_dark")
+	for sz = -1, 1, 2 do
+		local function box(mat, x0, y0, z0, x1, y1, z1) b:box(mat, x0, y0, math.min(sz * z0, sz * z1), x1, y1, math.max(sz * z0, sz * z1)) end
+		for _, x in ipairs({-16, 22}) do box("paint_olive", x - 2, -10.5, 2.4, x + 2, 10.5, 4.5) end
+		for sy = -1, 1, 2 do
+			box("metal_bare", -20, sy * 9 - .9, 4.5, 28, sy * 9 + .9, 5.9)
+			box("metal_dark", -21.5, sy * 9 - 1.4, 4.3, -20, sy * 9 + 1.4, 6.4) -- stop and igniter plug
+		end
+	end
+	for s = -1, 1, 2 do b:decal("hazard", {-4, s * 3.65, 0}, {-10 * s, 0, 0}, {0, 0, 1.25}) end
+	return b.mats
+end
+
+-- four open cells, 34 x 34 x 112
+CAGM.Models.launcher_v = function()
+	local b = NewBuilder()
+	local top = 54
+	for s = -1, 1, 2 do
+		local a, c = math.min(s * 15.6, s * 16.6), math.max(s * 15.6, s * 16.6)
+		b:box("paint_gray", a, -16.6, -54, c, 16.6, top)
+		b:box("paint_gray", -15.6, a, -54, 15.6, c, top)
+	end
+	b:box("metal_dark", -.6, -15.6, -50, .6, 15.6, top - 1)
+	b:box("metal_dark", -15.6, -.6, -50, 15.6, .6, top - 1)
+	b:box("scorched", -15.6, -15.6, -54, 15.6, 15.6, -49.5)
+	-- frame around the cells, corner posts
+	for s = -1, 1, 2 do
+		local a, c = math.min(s * 15, s * 17), math.max(s * 15, s * 17)
+		b:box("metal_dark", a, -17, top - 2, c, 17, top + 1.6)
+		b:box("metal_dark", -15, a, top - 2, 15, c, top + 1.6)
+		for t = -1, 1, 2 do
+			b:box("metal_dark", s * 16 - 1.2, t * 16 - 1.2, -56, s * 16 + 1.2, t * 16 + 1.2, top)
+			b:cyl("metal_bare", "z", {s * 16, t * 16, top + 1.6}, 0, .5, .7, nil, 6)
+		end
+	end
+	-- skirt with exhaust vents
+	for _, z in ipairs({-56, -20, 12}) do
+		for s = -1, 1, 2 do
+			local a, c = math.min(s * 16.6, s * 17.3), math.max(s * 16.6, s * 17.3)
+			b:box("metal_dark", a, -17.3, z, c, 17.3, z + 2)
+			b:box("metal_dark", -16.6, a, z, 16.6, c, z + 2)
+		end
+	end
+	for s = -1, 1, 2 do
+		b:decal("launcher", {0, s * 16.65, 24}, {-13 * s, 0, 0}, {0, 0, 1.7})
+		b:decal("launcher", {s * 16.65, 0, 34}, {0, 13 * s, 0}, {0, 0, 1.7})
+		b:decal("vent", {0, s * 16.65, -38}, {-11 * s, 0, 0}, {0, 0, 8})
+		b:decal("vent", {s * 16.65, 0, -38}, {0, 11 * s, 0}, {0, 0, 8})
+		b:decal("hazard", {0, s * 16.65, 47}, {-13 * s, 0, 0}, {0, 0, 1.3})
+		b:decal("hazard", {s * 16.65, 0, 47}, {0, 13 * s, 0}, {0, 0, 1.3})
+	end
 	return b.mats
 end
 

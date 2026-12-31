@@ -148,9 +148,9 @@ function CAGM.GetModule(bomb)
 	return IsValid(mod) and mod.Bomb == bomb and mod or nil
 end
 
-function CAGM.GetRamjet(bomb)
+function CAGM.GetEngine(bomb)
 	if not IsValid(bomb) then return end
-	local ram = bomb.CAGM_Ramjet
+	local ram = bomb.CAGM_Engine
 
 	return IsValid(ram) and ram.Bomb == bomb and ram or nil
 end
@@ -191,7 +191,7 @@ end
 
 -- nothing but air below the bomb; whatever is strapped to it does not count
 function CAGM.IsClearOfGround(bomb)
-	local filter = {bomb, CAGM.GetRamjet(bomb)}
+	local filter = {bomb, CAGM.GetEngine(bomb)}
 	local mod = CAGM.GetModule(bomb)
 
 	if mod then
@@ -281,8 +281,8 @@ function CAGM.Equip(bomb, data)
 	return mod
 end
 
--- same for a ramjet described by ramjet:Export()
-function CAGM.EquipRamjet(bomb, data)
+-- same for an engine described by engine:Export()
+function CAGM.EquipEngine(bomb, data)
 	local ram = ents.Create(data.Class)
 	if not IsValid(ram) then return end
 	ram:SetPos(bomb:GetPos())
@@ -295,7 +295,7 @@ function CAGM.EquipRamjet(bomb, data)
 	return ram
 end
 
--- the bomb bay stores bombs as class names only, so it has to be taught to remember modules and ramjets
+-- the bomb bay stores bombs as class names only, so it has to be taught to remember modules and engines
 local function WrapBombBay()
 	local stored = scripted_ents.GetStored("ent_jack_gmod_ezbombbay")
 	local ENT = stored and stored.t
@@ -307,14 +307,14 @@ local function WrapBombBay()
 		if not IsValid(bomb) or bomb.CAGM_InBay then return end -- it is about to be removed, do not load it twice
 		local mod, before = CAGM.GetModule(bomb), #self.Bombs
 		local data = mod and mod:Export()
-		local ram = CAGM.GetRamjet(bomb)
+		local ram = CAGM.GetEngine(bomb)
 		local ramData = ram and ram:Export()
 		local ret = Load(self, bomb, ...)
 
 		if #self.Bombs > before then
 			bomb.CAGM_InBay = true
 			self.Bombs[#self.Bombs].CAGM_Module = data or nil
-			self.Bombs[#self.Bombs].CAGM_Ramjet = ramData or nil
+			self.Bombs[#self.Bombs].CAGM_Engine = ramData or nil
 		end
 
 		return ret
@@ -323,7 +323,7 @@ local function WrapBombBay()
 	function ENT:BombRelease(slot, arm, ply, ...)
 		local num = slot or #self.Bombs
 		local info = self.Bombs[num]
-		local data, ramData, class = info and info.CAGM_Module, info and info.CAGM_Ramjet, info and info[1]
+		local data, ramData, class = info and info.CAGM_Module, info and info.CAGM_Engine, info and info[1]
 		if not (data or ramData) then return Release(self, slot, arm, ply, ...) end
 		local known = {}
 		for _, ent in ipairs(ents.FindByClass(class)) do known[ent] = true end
@@ -337,7 +337,7 @@ local function WrapBombBay()
 
 		if IsValid(dropped) then
 			local mod = data and CAGM.Equip(dropped, data)
-			if ramData then CAGM.EquipRamjet(dropped, ramData) end
+			if ramData then CAGM.EquipEngine(dropped, ramData) end
 			if mod then mod.LaunchPlatform = CAGM.Platform(self) end
 		end
 

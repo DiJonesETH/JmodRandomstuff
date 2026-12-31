@@ -289,9 +289,10 @@ def decals2(n=2048):
     r = R(.5, .3125, .5, .0625)
     d.rectangle((r[0], r[1], r[0] + r[2] - 1, r[1] + r[3] - 1), fill=yellow)
     fit(d, (r[0] + 30, r[1] + 16, r[2] - 60, r[3] - 32), "DANGER  INVISIBLE LASER", black)
-    r = R(0, .375, .5, .0625)
-    d.rectangle((r[0], r[1], r[0] + r[2] - 1, r[1] + r[3] - 1), fill=yellow)
-    fit(d, (r[0] + 30, r[1] + 16, r[2] - 60, r[3] - 32), "RAMJET  EZ FUEL ONLY", black)
+    for r, t, bg, fg in ((R(0, .375, .5, .0625), "RAMJET  EZ FUEL ONLY", yellow, black), (R(.5, .375, .5, .0625), "500 cc  4-STROKE", cream, red),
+                         (R(0, .4375, .5, .0625), "TURBOJET  KEEP CLEAR", white, red), (R(.5, .4375, .5, .0625), "ROCKET LAUNCHER  4x HE", olive, cream)):
+        d.rectangle((r[0], r[1], r[0] + r[2] - 1, r[1] + r[3] - 1), fill=bg)
+        fit(d, (r[0] + 30, r[1] + 16, r[2] - 60, r[3] - 32), t, fg)
     a = np.asarray(im, float) * (.88 + .2 * fbm(n, 6))[..., None]
     ch = np.clip((fbm(n, 24, 5) - .74) * 22, 0, 1)[..., None] * .5
     return finish(a * (1 - ch) + np.array([112, 112, 108.]) * ch).resize((1024, 1024), Image.LANCZOS)

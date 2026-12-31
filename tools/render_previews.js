@@ -17,6 +17,12 @@ const module_ = (k, wings, extra = []) => {
   if (k === 'tvir') parts.push(['tvir_eye', [25.5, 0, .4], [0, 0, 0]]);
   return parts.concat(extra);
 };
+// launcher head with rockets, pitched up by p degrees
+const headed = ([, p], at) => {
+  const a = -p * Math.PI / 180;
+  const turn = ([x, y, z]) => [at[0] + x * Math.cos(a) - z * Math.sin(a), at[1] + y, at[2] + x * Math.sin(a) + z * Math.cos(a)];
+  return [['launcher_head', at, [0, p, 0]], ...[[9, 9], [-9, 9], [9, -9], [-9, -9]].map(([y, z]) => [z > 0 ? 'rocket_arh' : 'rocket_ir', turn([8, y, z]), [0, p, 0]])];
+};
 const bomb = [['band', [-13.25, 0, -13.3]], ['band', [11.25, 0, -13.3]], ['#bomb', [0, 0, -13.3]]];
 const scenes = {
   ent_jack_gmod_ezcagm_gnss: module_('gnss', true),
@@ -24,6 +30,10 @@ const scenes = {
   ent_jack_gmod_ezcagm_sarh: module_('sarh', true),
   ent_jack_gmod_ezrocketmotor_he: [['motor_he']],
   ent_jack_gmod_ezramjet: [['ramjet']],
+  ent_jack_gmod_ezpistonengine: [['piston'], ['piston_prop', [-21.5, 0, 8], [15, 0, 0]]],
+  ent_jack_gmod_ezturbojet: [['turbojet'], ['turbojet_fan', [15.5, 0, 1.2]]],
+  ent_jack_gmod_ezrocketlauncher: [['launcher_base'], ...headed([0, -30, 0], [0, 0, 48])],
+  ent_jack_gmod_ezrocketlauncher_v: [['launcher_v'], ...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, y]) => ['rocket_sarh', [8.3 * x, 8.3 * y, 9], [0, -90, 0]])],
   ent_jack_gmod_ezgnssterminal: [['terminal']],
   ent_jack_gmod_ezsarhradar: [['radar'], ['radar_head', [-4, 0, 24], [0, 0, -25]]],
   ent_jack_gmod_ezrwr: [['rwr']],
@@ -37,6 +47,7 @@ const scenes = {
   ent_jack_gmod_ezircm: [['ircm'], ['ircm_lamp', [0, 0, .1]]],
   ent_jack_gmod_ezirsmoke: [['smoke', [0, 0, 0], [0, 0, 90]]],
   ent_jack_gmod_ezlaserdesignator: [['designator']],
+  sheet_mounted_piston: [['piston'], ['piston_prop', [-21.5, 0, 8]], ['band', [-8, 0, -13.3]], ['band', [6, 0, -13.3]], ['#bomb', [0, 0, -13.3]]],
   sheet_mounted_ramjet: [['ramjet'], ['band', [-8, 0, -13.3]], ['band', [6, 0, -13.3]], ['#bomb', [0, 0, -13.3]]],
   sheet_folded: module_('gnss', false),
   sheet_mounted_gnss: module_('gnss', true, bomb),

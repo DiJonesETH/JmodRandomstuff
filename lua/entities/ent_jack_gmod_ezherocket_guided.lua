@@ -194,7 +194,8 @@ if SERVER then
 		self.Prey = prey
 		local dir = vel:LengthSqr() > 2500 and vel:GetNormalized() or nose
 
-		if IsValid(prey) then
+		-- StraightUntil: still leaving a launcher
+		if IsValid(prey) and (self.StraightUntil or 0) <= now then
 			local tpos = CAGM.TargetPos(prey)
 			local tvel = CAGM.TargetVel(prey)
 			local aim = (self:AimPoint(pos, vel, tpos, tvel, boosting) - pos):GetNormalized()

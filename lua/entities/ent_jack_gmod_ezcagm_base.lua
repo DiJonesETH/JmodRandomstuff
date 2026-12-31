@@ -137,7 +137,7 @@ if SERVER then
 	-- side: unit vector in bomb space across the nose, by default the side the module is on right now
 	function ENT:AttachToBomb(bomb, side)
 		if self:IsPlayerHolding() then self:ForcePlayerDrop() end
-		local nose, up, radius, scale = CAGM.MountOnBomb(self, bomb, side, CAGM.GetRamjet(bomb))
+		local nose, up, radius, scale = CAGM.MountOnBomb(self, bomb, side, CAGM.GetEngine(bomb))
 		self.Bomb, self.Nose, self.Side = bomb, nose, up
 		bomb.CAGM_Module = self
 		self:SetVisScale(scale)
@@ -329,7 +329,7 @@ if SERVER then
 
 		if data.HitEntity == game.GetWorld() then
 			local from = bomb:LocalToWorld(bomb:OBBCenter())
-			if util.TraceLine({start = from, endpos = from + data.OurOldVelocity, filter = {bomb, self, self:GetMotor(), CAGM.GetRamjet(bomb)}}).HitSky then return end
+			if util.TraceLine({start = from, endpos = from + data.OurOldVelocity, filter = {bomb, self, self:GetMotor(), CAGM.GetEngine(bomb)}}).HitSky then return end
 		end
 
 		timer.Simple(0, function()
@@ -338,7 +338,7 @@ if SERVER then
 	end
 
 	function ENT:IsOwnStuff(ent)
-		return ent == self or ent == self.Bomb or ent == self:GetMotor() or ent == CAGM.GetRamjet(self.Bomb) or (self.LaunchPlatform and self.LaunchPlatform[CAGM.Root(ent)]) or false
+		return ent == self or ent == self.Bomb or ent == self:GetMotor() or ent == CAGM.GetEngine(self.Bomb) or (self.LaunchPlatform and self.LaunchPlatform[CAGM.Root(ent)]) or false
 	end
 
 	function ENT:Fly()

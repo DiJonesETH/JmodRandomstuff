@@ -16,9 +16,13 @@ Copy the repository into `garrysmod/addons/`. JMod is required, WireMod is optio
 | EZ CAGM TV-IR | `ent_jack_gmod_ezcagm_tvir` | Explosives |
 | EZ CAGM SARH | `ent_jack_gmod_ezcagm_sarh` | Explosives |
 | EZ High-Energy Rocket Motor | `ent_jack_gmod_ezrocketmotor_he` | Other |
+| EZ 500cc 4-Stroke Engine | `ent_jack_gmod_ezpistonengine` | Other |
+| EZ Turbojet Engine | `ent_jack_gmod_ezturbojet` | Other |
 | EZ Ramjet Engine | `ent_jack_gmod_ezramjet` | Other |
 | EZ GNSS Terminal | `ent_jack_gmod_ezgnssterminal` | Machines |
 | EZ SARH Radar | `ent_jack_gmod_ezsarhradar` | Machines |
+| EZ Rocket Launcher | `ent_jack_gmod_ezrocketlauncher` | Machines |
+| EZ Vertical Rocket Launcher | `ent_jack_gmod_ezrocketlauncher_v` | Machines |
 | EZ RWR | `ent_jack_gmod_ezrwr` | Machines |
 | EZ Countermeasure Launcher | `ent_jack_gmod_ezcmlauncher` | Machines |
 | EZ IR Smoke Screen | `ent_jack_gmod_ezirsmoke` | Machines |
@@ -33,7 +37,15 @@ Copy the repository into `garrysmod/addons/`. JMod is required, WireMod is optio
 
 **Drop.** Arm the bomb with a double E and drop it as usual (`jmod_ez_bombdrop`, EZ Hardpoint, EZ Bomb Bay). The wings open in free flight and the motor lights up after 0.5 s. An unarmed bomb falls unguided. The bomb bay remembers the module, the motor and the coordinates.
 
-**Ramjet.** Push the engine against any EZ bomb, like a module, and hold an EZ Fuel Can against it: a new engine is empty. Arm the bomb and drop it. After 0.5 s of free flight the engine lights up by itself and holds a constant speed (151 km/h by default) while it has fuel. A full tank (100 units of fuel) lasts 20 s. It works with or without a CAGM module: without one the bomb flies an arc, with one it is steered to the target. The engine does not limit the speed while the rocket motor of the module burns. ALT+E takes the engine off, the bomb bay remembers it together with its fuel.
+**Engines.** Push an engine against an EZ bomb, like a module, and hold an EZ Fuel Can against it: a new engine is empty. Arm the bomb and drop it. After 0.5 s of free flight the engine starts by itself and runs until the tank (100 units of fuel) is empty. One engine fits on a bomb, with or without a CAGM module: without one the bomb flies an arc, with one it is steered to the target. ALT+E takes the engine off, the bomb bay remembers it together with its fuel.
+
+| Engine | Full power on bombs up to | Speed | One tank lasts |
+|---|---|---|---|
+| EZ 500cc 4-Stroke Engine | 100 kg: smaller and lighter than the EZ Bomb | 69 km/h | 120 s |
+| EZ Turbojet Engine | 200 kg: EZ Bomb, EZ Nuke | 117 km/h | 45 s |
+| EZ Ramjet Engine | any bomb | 151 km/h | 20 s |
+
+On a bigger bomb the power drops with the third power of the overload: the EZ Big Bomb leaves 30 % of a turbojet and 4 % of the piston engine. The power that is left is written on the engine. The ramjet also slows down to its speed in a dive, the other two only push. While the rocket motor of a module burns, engines do not interfere.
 
 **GNSS.** Open the terminal (E), pick a point on the map with the left button, bring a module closer than 4 meters and press UPLOAD COORDINATES. The wheel zooms, the right button pans the map. SATELLITE shows a real top view of the map, TERRAIN draws a height map. Coordinates can also be typed in.
 
@@ -48,6 +60,8 @@ Copy the repository into `garrysmod/addons/`. JMod is required, WireMod is optio
 **IRCM.** Mounts on a vehicle and breaks the lock of IR missiles by itself. It has less effect on the TV/IR module. E switches it on and off.
 
 **HE Rocket SARH, ARH, IR.** They lead the target: they fly in the direction the locked vehicle is moving, to the point where both meet. They explode in the air 5 meters from the hull of the target. The motor burns for 8 seconds. Link a rocket to a terminal, lock a target and press LAUNCH. SARH and ARH work with the radar, IR with the IR terminal. SARH needs the lock until it explodes, ARH and IR track the target on their own after launch. SARH and ARH can be fooled by chaff, IR by flares and IRCM.
+
+**Rocket launchers.** Hold an EZ HE Rocket against a launcher to load it, four fit in. ALT+E unloads one. Link the launcher at an EZ SARH Radar or EZ IR Terminal like a module, lock a target and press LAUNCH: every press fires one rocket that fits the terminal (SARH and ARH for the radar, IR for the IR terminal). The normal launcher turns to the locked target by itself and also takes the unguided EZ HE and HEAT rockets. The vertical one takes guided rockets only and does not have to turn: they rise first and then head for the target.
 
 **IR terminal.** Shows a camera with a 360° view: RMB or WASD turns it, the wheel zooms, a click on a frame locks the target. The camera follows a locked target, turning it by hand stops that until the next click. Only targets in the air are listed. The strip at the bottom marks the bearing of every target. There is a normal and a thermal mode. RWRs do not notice this terminal, smoke blocks its view.
 

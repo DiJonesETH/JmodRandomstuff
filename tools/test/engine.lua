@@ -130,6 +130,9 @@ function EM:PhysicsInit()
 	self._phys = setmetatable({ent = self, mass = 10, vel = Vector(), ang = Vector(), motion = true}, {__index = PhysMeta})
 end
 EM.PhysicsInitSphere = EM.PhysicsInit
+function EM:PhysicsInitBox() self:PhysicsInit() end
+function EM:SetCollisionBounds(a, b) self._mins, self._maxs = a, b end
+function EM:SetLocalAngles(a) if IsValid(self._parent) then self._m = a:Basis() else self:SetAngles(a) end end
 function EM:GetPhysicsObject() return self._phys or NULL end
 function EM:GetParent() return IsValid(self._parent) and self._parent or NULL end
 function EM:GetChildren() local t = {} for _, e in ipairs(All) do if not e._removed and e._parent == self then t[#t + 1] = e end end return t end
@@ -228,6 +231,13 @@ function ClassTable(class)
 		E._linked = true
 		local base = E.Base and ClassTable(E.Base)
 		setmetatable(E, {__index = base or EM})
+		-- GMod merges tables of a class with those of its base
+		for k, v in pairs(base or {}) do
+			local own = rawget(E, k)
+			if type(own) == "table" and type(v) == "table" and not getmetatable(own) and k ~= "Slots" then
+				for kk, vv in pairs(v) do if own[kk] == nil then own[kk] = vv end end
+			end
+		end
 	end
 	return E
 end
@@ -277,6 +287,7 @@ language = {Add = function() end}
 function ErrorNoHalt(m) error(m) end
 FCVAR_ARCHIVE, FCVAR_REPLICATED, FCVAR_NOTIFY = 1, 2, 4
 SIM_NOTHING, SIM_LOCAL_ACCELERATION = 0, 1
+COLLISION_GROUP_NONE, COLLISION_GROUP_WORLD, SOLID_NONE, MOVETYPE_NONE = 0, 20, 0, 0
 SOLID_VPHYSICS, MOVETYPE_VPHYSICS, SIMPLE_USE, ONOFF_USE, USE_ON, USE_OFF, OBS_MODE_NONE, D_LI, TEAM_UNASSIGNED = 1, 2, 3, 4, 1, 0, 0, 3, 1001
 
 ---------------------------------------------------------------- simulation

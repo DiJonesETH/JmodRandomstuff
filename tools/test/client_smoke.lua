@@ -5,7 +5,7 @@ function Me:Alive() return true end
 function Me:InVehicle() return true end
 
 local made, spawned = {}, {}
-for _, c in ipairs({"ezcagm_gnss", "ezcagm_tvir", "ezcagm_sarh", "ezrocketmotor_he", "ezgnssterminal", "ezsarhradar", "ezrwr", "ezcmlauncher", "ezcagm_decoy", "ezirsmoke", "ezcagm_smoke", "ezircm", "ezherocket_sarh", "ezherocket_arh", "ezherocket_ir", "ezramjet", "ezirterminal", "eztvterminal"}) do
+for _, c in ipairs({"ezcagm_gnss", "ezcagm_tvir", "ezcagm_sarh", "ezrocketmotor_he", "ezgnssterminal", "ezsarhradar", "ezrwr", "ezcmlauncher", "ezcagm_decoy", "ezirsmoke", "ezcagm_smoke", "ezircm", "ezherocket_sarh", "ezherocket_arh", "ezherocket_ir", "ezramjet", "ezpistonengine", "ezturbojet", "ezrocketlauncher", "ezrocketlauncher_v", "ezcagm_launcherhead", "ezirterminal", "eztvterminal"}) do
 	local e = ents.Create("ent_jack_gmod_" .. c)
 	if c == "ezrocketmotor_he" then e.SetupDataTables = function(s) s:NetworkVar("Int", 0, "State") end end
 	if c:find("terminal") or c == "ezsarhradar" then e.PhysicsInit = function() end e.CustomInit = nil end
@@ -25,6 +25,18 @@ end
 made.ezrocketmotor_he:SetState(2) made.ezrocketmotor_he:Draw()
 local ram = made.ezramjet
 ram:SetFuel(40) ram:SetMounted(true) ram:SetBandRadius(8.3) ram:SetPos(EyePos()) ram:Draw() ram:SetState(1) ram:Draw()
+for _, k in ipairs({"ezpistonengine", "ezturbojet"}) do
+	local e = made[k]
+	e:SetMounted(true) e:SetEfficiency(.3) e:SetBandRadius(8) e:SetPos(EyePos()) e:Draw() e:SetState(1)
+	for _ = 1, 100 do World.time = World.time + .02 e:Draw() end
+	assert(e.Rate > 1000, k .. " does not spin")
+end
+for _, k in ipairs({"ezrocketlauncher", "ezrocketlauncher_v"}) do made[k]:SetPos(EyePos()) made[k]:SetStatus(4) made[k]:SetRockets(3) made[k]:Draw() assert(select(2, made[k]:LaunchStatus())) end
+made.ezcagm_launcherhead:SetMeshName("launcher_head") made.ezcagm_launcherhead:Draw()
+-- a loaded rocket is not listed on its own
+made.ezherocket_ir:SetParent(made.ezcagm_launcherhead)
+for _, m in ipairs(CAGM.FindModules(made.ezirterminal, made.ezirterminal.LinkClasses, function() return true end)) do assert(m ~= made.ezherocket_ir, "loaded rocket is listed") end
+made.ezherocket_ir:SetParent(nil)
 local term, radar, rwr = made.ezgnssterminal, made.ezsarhradar, made.ezrwr
 term:SetElectricity(50) term:SetHasTarget(true) term:SetTarget(Vector(1, 2, 3)) term:Draw()
 radar:SetElectricity(50) radar:SetState(1) radar:Draw() radar:SetLock(made.ezcagm_tvir) radar:Draw()
