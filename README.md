@@ -1,16 +1,16 @@
 # JMod CAGM
 
-Дополнение к [JMod](https://github.com/Jackarunda/gmod): модули планирования и коррекции для бомб, терминал GNSS, радар подсвета, СПО и отстрел ловушек.
+An add-on for [JMod](https://github.com/Jackarunda/gmod): gliding and correction modules for bombs, a GNSS terminal, a fire control radar, a radar warning receiver and countermeasures.
 
-![Модели](docs/preview.png)
+![Models](docs/preview.png)
 
-## Установка
+## Installation
 
-Скопируйте репозиторий в `garrysmod/addons/`. JMod обязателен, WireMod работает по желанию. Предметы лежат в спавн-меню в категории **JMod - EZ CAGM**, рецепты появляются на верстаке JMod.
+Copy the repository into `garrysmod/addons/`. JMod is required, WireMod is optional. The items are in the spawn menu under **JMod - EZ CAGM**, the recipes appear on the JMod workbench.
 
-## Предметы
+## Items
 
-| Предмет | Класс | Вкладка верстака |
+| Item | Class | Workbench tab |
 |---|---|---|
 | EZ CAGM GNSS | `ent_jack_gmod_ezcagm_gnss` | Explosives |
 | EZ CAGM TV-IR | `ent_jack_gmod_ezcagm_tvir` | Explosives |
@@ -27,52 +27,52 @@
 | EZ TV-IR Terminal | `ent_jack_gmod_eztvterminal` | Machines |
 | EZ HE Rocket SARH / ARH / IR | `ent_jack_gmod_ezherocket_sarh`, `_arh`, `_ir` | Explosives |
 
-## Как пользоваться
+## How to use
 
-**Сборка.** Держа модуль в руках, прижмите его к бомбе: он закрепится той стороной, которой вы его поднесли. Подходит любая бомба JMod (`ENT.EZbomb`). Затем поднесите мотор к хвосту модуля. ALT+E снимает модуль, E по мотору снимает мотор. Высокоэнергетический мотор подходит только к SARH.
+**Assembly.** Hold a module and push it against a bomb: it mounts on the side you approached from. Any JMod bomb works (`ENT.EZbomb`). Then hold a rocket motor near the tail of the module. ALT+E takes the module off, E on the motor takes the motor off. The High-Energy motor only fits the SARH module.
 
-**Сброс.** Взведите бомбу двойным E и сбросьте как обычно (`jmod_ez_bombdrop`, EZ Hardpoint, EZ Bomb Bay). В свободном полёте крылья раскрываются, через 0,5 с включается мотор. Невзведённая бомба падает без наведения. Бомбоотсек запоминает модуль, мотор и координаты.
+**Drop.** Arm the bomb with a double E and drop it as usual (`jmod_ez_bombdrop`, EZ Hardpoint, EZ Bomb Bay). The wings open in free flight and the motor lights up after 0.5 s. An unarmed bomb falls unguided. The bomb bay remembers the module, the motor and the coordinates.
 
-**Ramjet.** Прижмите двигатель к любой EZ-бомбе, как модуль, и поднесите к нему EZ Fuel Can: новый двигатель пустой. Взведите бомбу и сбросьте. Через 0,5 с свободного полёта двигатель включится сам и будет держать постоянную скорость (по умолчанию 150 км/ч), пока есть топливо. Полного бака (100 единиц) хватает на 20 с. Работает без модуля и вместе с модулем CAGM: без модуля бомба летит по дуге, модуль ведёт её к цели. Пока горит ракетный мотор модуля, двигатель скорость не ограничивает. ALT+E снимает двигатель, бомбоотсек запоминает его вместе с топливом.
+**Ramjet.** Push the engine against any EZ bomb, like a module, and hold an EZ Fuel Can against it: a new engine is empty. Arm the bomb and drop it. After 0.5 s of free flight the engine lights up by itself and holds a constant speed (151 km/h by default) while it has fuel. A full tank (100 units of fuel) lasts 20 s. It works with or without a CAGM module: without one the bomb flies an arc, with one it is steered to the target. The engine does not limit the speed while the rocket motor of the module burns. ALT+E takes the engine off, the bomb bay remembers it together with its fuel.
 
-**GNSS.** Откройте терминал (E), выберите точку на карте левой кнопкой, поднесите модуль ближе 4 метров и нажмите «Загрузить координаты». Колесо меняет масштаб, правая кнопка двигает карту. «Спутник» показывает настоящий вид карты сверху, «Рельеф» строит карту высот. Координаты можно ввести вручную.
+**GNSS.** Open the terminal (E), pick a point on the map with the left button, bring a module closer than 4 meters and press UPLOAD COORDINATES. The wheel zooms, the right button pans the map. SATELLITE shows a real top view of the map, TERRAIN draws a height map. Coordinates can also be typed in.
 
-**TV/IR.** Захватывает цель сам после сброса: технику (LVS, simfphys, Glide, WAC, движок), NPC, NextBot, игроков. Владелец, его друзья, дружественные NPC и носитель исключены.
+**TV/IR.** Finds its target by itself after the drop: vehicles (LVS, simfphys, Glide, WAC, engine vehicles), NPCs, NextBots and players. The owner, their friends, friendly NPCs and the carrier are excluded.
 
-**SARH.** Включите радар (E), захватите воздушную цель щелчком, привяжите модуль рядом с радаром и нажмите «Пуск». Радар должен удерживать захват до попадания. Пуск с самолёта тоже работает: модуль без привязки возьмёт дружественный радар с активным захватом. Подрыв неконтактный.
+**SARH.** Switch the radar on (E), click an air target to lock it, link a module next to the radar and press LAUNCH. The radar has to keep the lock until impact. Launching from an aircraft works too: a module that is not linked takes a friendly radar with an active lock. It has a proximity fuse.
 
-**СПО и ловушки.** Возьмите прибор, поднесите к технике и отпустите E. СПО показывает на HUD обзор (S), захват (L) и пуск (M). При пуске все установки на этой технике сами отстреливают отражатели и ЛТЦ. E по СПО переключает AUTO/MANUAL. Дистанционный отстрел: `bind g jmod_ez_flare`. В технике команда срабатывает на её установках, вне техники на всех ваших закреплённых. Аргумент `flare` или `chaff` выбирает тип. ЛТЦ заряжаются химикатами, отражатели алюминием. Отражатели лучше всего помогают при полёте поперёк луча радара.
+**RWR and countermeasures.** Pick up the device, hold it against a vehicle and release E. The RWR shows search (S), lock (L) and launch (M) on the HUD. When a missile is launched, all launchers on that vehicle release chaff and flares by themselves. E on the RWR switches between AUTO and MANUAL. Remote release: `bind g jmod_ez_flare`. Inside a vehicle the command fires the launchers of that vehicle, outside of one it fires all mounted launchers you own. The argument `flare` or `chaff` selects the type. Flares are reloaded with chemicals, chaff with aluminum. Chaff works best when flying across the radar beam.
 
-**ИК-дым.** Крепится к технике как СПО. E или `jmod_ez_smoke` отстреливает все три заряда. Облака держатся около 14 секунд и закрывают технику от TV/IR, радар видит сквозь них. Перезарядка химикатами, 5 единиц на заряд.
+**IR smoke.** Mounts on a vehicle like the RWR. E or `jmod_ez_smoke` fires all three charges. The clouds last about 14 seconds and hide the vehicle from TV/IR, radar sees through them. Reload with chemicals, 5 units per charge.
 
-**СОЭП (IRCM).** Крепится к технике и сама срывает захват ракет IR. На модуль TV/IR действует слабее. E включает и выключает.
+**IRCM.** Mounts on a vehicle and breaks the lock of IR missiles by itself. It has less effect on the TV/IR module. E switches it on and off.
 
-**Ракеты HE Rocket SARH, ARH, IR.** Летят на упреждение: в сторону движения захваченной техники, к точке встречи с ней. Взрываются в воздухе в 5 метрах от корпуса цели. Двигатель работает 8 секунд. Привяжите ракету к терминалу, захватите цель, нажмите «Пуск». SARH и ARH работают с радаром, IR с терминалом IR. SARH нужен захват до подрыва, ARH и IR после пуска ведут цель сами. SARH и ARH отвлекаются на отражатели, IR на ЛТЦ и СОЭП.
+**HE Rocket SARH, ARH, IR.** They lead the target: they fly in the direction the locked vehicle is moving, to the point where both meet. They explode in the air 5 meters from the hull of the target. The motor burns for 8 seconds. Link a rocket to a terminal, lock a target and press LAUNCH. SARH and ARH work with the radar, IR with the IR terminal. SARH needs the lock until it explodes, ARH and IR track the target on their own after launch. SARH and ARH can be fooled by chaff, IR by flares and IRCM.
 
-**Терминал IR.** Показывает камеру с обзором на 360°: ПКМ или WASD поворачивают, колесо меняет зум, щелчок по рамке захватывает цель. После захвата камера сама следит за целью, поворот вручную отключает слежение до следующего щелчка. В списке только цели в воздухе. Полоса внизу отмечает направления на все цели. Есть обычный и тепловой режим. СПО терминал не замечает, дым закрывает ему обзор.
+**IR terminal.** Shows a camera with a 360° view: RMB or WASD turns it, the wheel zooms, a click on a frame locks the target. The camera follows a locked target, turning it by hand stops that until the next click. Only targets in the air are listed. The strip at the bottom marks the bearing of every target. There is a normal and a thermal mode. RWRs do not notice this terminal, smoke blocks its view.
 
-**Планирование.** Подъёмная сила тратит скорость, поэтому без мотора модуль всегда снижается. Аэродинамическое качество GNSS и TV/IR равно 7, у SARH 4: на 10 метров высоты приходится примерно 70 или 40 метров дальности плюс запас от начальной скорости. Значение меняется в `ENT.Flight.Glide`.
+**Gliding.** Lift costs speed, so a module without a motor always comes down. The glide ratio of GNSS and TV/IR is 7, that of SARH is 4: every 10 meters of height give about 70 or 40 meters of range, plus what the initial speed adds. The value is set in `ENT.Flight.Glide`.
 
-**Терминал TV-IR.** Показывает живую картинку с привязанного модуля CAGM TV-IR. Щелчок по любому объекту или по земле меняет цель, в том числе в полёте. Выбранный объект сопровождается и до сброса, пока бомба висит на подвеске. Колесо меняет масштаб, правая кнопка поворачивает камеру, есть режим тепловизора. «Автопоиск» возвращает модулю самостоятельный выбор цели.
+**TV-IR terminal.** Shows live video from a linked CAGM TV-IR module. A click on any object or on the ground changes the target, also in flight. A picked object is tracked before the drop as well, while the bomb hangs on its rack. The wheel zooms, the right button turns the camera, there is a thermal mode. AUTO TARGETING lets the module choose its target by itself again.
 
-## Настройки сервера
+## Server settings
 
-| ConVar | По умолчанию | Значение |
+| ConVar | Default | Meaning |
 |---|---|---|
-| `jmod_cagm_radar_range` | 62000 | дальность радара (1181 м) |
-| `jmod_cagm_tvir_range` | 9000 | дальность захвата TV/IR (171 м) |
-| `jmod_cagm_ir_range` | 33000 | дальность терминала IR (629 м) |
-| `jmod_cagm_ramjet_speed` | 2200 | скорость, которую держит EZ Ramjet Engine (151 км/ч) |
-| `jmod_cagm_target_players` | 1 | наводиться на пеших игроков |
-| `jmod_cagm_air_height` | 150 | высота, с которой цель считается воздушной (3 м) |
+| `jmod_cagm_radar_range` | 62000 | range of the radar (1181 m) |
+| `jmod_cagm_tvir_range` | 9000 | acquisition range of TV/IR (171 m) |
+| `jmod_cagm_ir_range` | 33000 | range of the IR terminal (629 m) |
+| `jmod_cagm_ramjet_speed` | 2200 | speed the EZ Ramjet Engine holds (151 km/h) |
+| `jmod_cagm_target_players` | 1 | target players on foot |
+| `jmod_cagm_air_height` | 150 | height from which a target counts as airborne (3 m) |
 
-Экраны терминалов показывают метры и км/ч. Настройки и координаты GNSS остаются в юнитах движка: 1 метр = 52,5 юнита, 1 км/ч = 14,6 юнита/с.
+The terminal screens show meters and km/h. Settings and GNSS coordinates stay in engine units: 1 meter = 52.5 units, 1 km/h = 14.6 units/s.
 
-Рецепты добавляются в `JMod.Config.Craftables`. Если рецепт с таким именем уже есть в конфиге, он остаётся без изменений.
+Recipes are added to `JMod.Config.Craftables`. A recipe that already exists in the config under the same name is left unchanged.
 
-## Модели и текстуры
+## Models and textures
 
-Геометрия описана в `lua/jmod_cagm/cl_models.lua` и рисуется через `ENT:GetRenderMesh`. Для столкновений служат стандартные блоки `models/hunter/blocks`, как у бомб JMod. Текстуры, иконки и превью создают скрипты из `tools/`.
+The geometry is described in `lua/jmod_cagm/cl_models.lua` and drawn through `ENT:GetRenderMesh`. Collisions use the standard `models/hunter/blocks`, like JMod's own bombs. Textures, icons and previews are made by the scripts in `tools/`.
 
 ```
 python3 tools/gen_textures.py --png /tmp/tex
@@ -80,11 +80,11 @@ python3 tools/export_models.py /tmp/models.json
 node tools/render_previews.js /tmp/models.json /tmp/tex /tmp/shots 512
 ```
 
-## Проверки
+## Tests
 
-Скрипты запускают код аддона в упрощённой имитации движка (нужен пакет `lupa`). Первый использует настоящие бомбы и мотор из репозитория JMod.
+The scripts run the add-on in a simplified imitation of the engine (needs the `lupa` package). The first one uses the real bombs and rocket motor from the JMod repository.
 
 ```
-python3 tools/test/run.py /путь/к/Jackarunda-gmod
+python3 tools/test/run.py /path/to/Jackarunda-gmod
 python3 tools/test/client.py
 ```
