@@ -63,7 +63,7 @@ function CAGM.SendContacts(radar)
 		net.WriteString(string.sub(name, 1, 40))
 		net.WriteBool(c.friendly)
 		WritePos(CAGM.TargetPos(c.ent))
-		net.WriteFloat(CAGM.TargetVel(c.ent):Length())
+		WritePos(CAGM.TargetVel(c.ent))
 	end
 
 	net.Send(to)
@@ -136,22 +136,30 @@ function CAGM.OpenTV(ent, ply)
 	net.Send(ply)
 end
 
--- what the operator clicked on: something trackable close to the line, otherwise the place behind it
+-- what the operator clicked on: the vehicle, NPC or player on or right next to the line, any other entity on it,
+-- otherwise the place behind it
 function CAGM.PickTarget(mod, from, dir)
-	local best, bestDot = nil, math.cos(math.rad(2.5))
+	local tr = util.TraceLine({start = from, endpos = from + dir * 40000, mask = MASK_SOLID, filter = function(e) return not mod:IsOwnStuff(e) end})
+	local hit = IsValid(tr.Entity) and not string.StartWith(tr.Entity:GetClass(), "func_") and CAGM.Root(tr.Entity) or nil
+	if hit and (mod:IsOwnStuff(hit) or CAGM.SmokeBlocks(from, tr.HitPos)) then hit = nil end
+	if hit and CAGM.Classify(hit) then return hit end
+	local best, bestOff
 
 	for _, c in ipairs(CAGM.GetCandidates()) do
 		local ent = c.ent
 
 		if IsValid(ent) and not mod:IsOwnStuff(ent) then
 			local tpos = CAGM.TargetPos(ent)
-			local dot = (tpos - from):GetNormalized():Dot(dir)
-			if dot > bestDot and CAGM.HasOptics(from, tpos) then best, bestDot = ent, dot end
+			local to = tpos - from
+			local off = math.deg(math.acos(math.Clamp(to:GetNormalized():Dot(dir), -1, 1)))
+			-- its apparent size and a little more
+			local allowed = math.deg(math.atan(ent:BoundingRadius() * .7 / math.max(to:Length(), 1))) + 1
+			if off < allowed and (not best or off < bestOff) and CAGM.CanSeeEntity(from, ent, true) then best, bestOff = ent, off end
 		end
 	end
 
-	if best then return best end
-	local tr = util.TraceLine({start = from, endpos = from + dir * 40000, mask = MASK_SOLID_BRUSHONLY})
+	if best or hit then return best or hit end
+	tr = CAGM.WorldTrace(from, from + dir * 40000)
 	if tr.Hit and not tr.HitSky then return nil, tr.HitPos end
 end
 
@@ -182,6 +190,8 @@ local TVCommands = {
 hook.Add("SetupPlayerVisibility", "CAGM_TV", function(ply)
 	local mod = ply.CAGM_Watch
 	if IsValid(mod) and (ply.CAGM_WatchUntil or 0) > CurTime() then AddOriginToPVS(mod:GetSeekerPos()) end
+	local radar = ply.CAGM_Camera
+	if IsValid(radar) and radar.CameraView and (radar.Viewers[ply] or 0) > CurTime() then AddOriginToPVS(radar:GetAntennaPos()) end
 end)
 
 local Terminals = {
@@ -199,7 +209,7 @@ net.Receive("CAGM_Cmd", function(_, ply)
 	if ent:GetPos():DistToSqr(ply:GetPos()) > CAGM.USE_RANGE ^ 2 then return end
 
 	if cmd == CMD.VIEWING then
-		if ent.Viewers then ent.Viewers[ply] = CurTime() + 3 end
+		if ent.Viewers then ent.Viewers[ply], ply.CAGM_Camera = CurTime() + 3, ent end
 
 		return
 	end

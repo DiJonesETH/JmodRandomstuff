@@ -81,7 +81,7 @@ World = {time = 0, dt = 1 / 66, sky = 9000, gravity = Vector(0, 0, -600), walls 
 function CurTime() return World.time end
 function FrameTime() return World.dt end
 physenv = {GetGravity = function() return World.gravity end, _s = {MaxVelocity = 4000}, GetPerformanceSettings = function() return physenv._s end, SetPerformanceSettings = function(s) physenv._s = s end}
-MASK_SOLID, MASK_SOLID_BRUSHONLY = 1, 2
+MASK_SOLID, MASK_SOLID_BRUSHONLY, MASK_OPAQUE = 1, 2, 3
 util = {
 	AddNetworkString = function() end, Effect = function() end, BlastDamage = function() end, BlastDamageInfo = function(d, pos, r) World.blast = {pos = pos, radius = r} end, ScreenShake = function() end, Decal = function() end,
 	GetSurfaceData = function() end,
@@ -95,6 +95,16 @@ util = {
 			end
 		end
 		plane(0, false) plane(World.sky, true)
+		-- entities listed in World.solids block traces like props do in the game, unless they are filtered out
+		for _, e in ipairs(World.solids or {}) do
+			local f = t.filter
+			local skip = e._removed or f == e or type(f) == "function" and not f(e) or type(f) == "table" and not f._ent and table.HasValue(f, e)
+			local ab, c = b - a, e:LocalToWorld(e:OBBCenter())
+			local k = math.Clamp((c - a):Dot(ab) / math.max(ab:LengthSqr(), 1e-6), 0, 1)
+			if not skip and (a + ab * k):Distance(c) < 40 and k < r.Fraction then
+				r.Hit, r.Fraction, r.HitPos, r.HitSky, r.HitWorld, r.Entity = true, k, a + (c - a):GetNormalized() * ((c - a):Length() - 40), false, false, e
+			end
+		end
 		return r
 	end,
 	QuickTrace = function(p, d, f) return util.TraceLine({start = p, endpos = p + d, filter = f}) end

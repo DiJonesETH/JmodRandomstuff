@@ -10,8 +10,8 @@ ENT.AdminSpawnable = true
 ENT.Kind = "tvir"
 ENT.ShortName = "CAGM-T"
 ENT.FuseRadius = 60
-ENT.SearchCone = 45 -- degrees off the nose
-ENT.TrackCone = 65
+ENT.SearchCone = 55 -- degrees around a line that points somewhat below the nose
+ENT.TrackCone = 85 -- degrees off the nose
 ENT.FlareChance = .2 -- per flare
 ENT.IRCMChance = .06 -- per quarter second, the TV channel helps against jammers
 
@@ -50,19 +50,57 @@ if SERVER then
 
 	-- the operator of the TV-IR terminal points at an entity or at a place
 	function ENT:SetOperatorTarget(ent, pos)
-		self.Prey, self.OperatorPos, self.LostSince = ent, pos, nil
-		self:SetTarget(pos or CAGM.TargetPos(ent))
-		self:SetHasTarget(true)
+		self.Prey, self.Picked, self.OperatorPos, self.LostSince = ent, ent, pos, nil
+		self:ShowTarget(ent, pos)
 	end
 
 	function ENT:ClearOperatorTarget()
-		self.Prey, self.OperatorPos = nil, nil
-		self:SetHasTarget(false)
+		self.Prey, self.Picked, self.OperatorPos, self.LostSince = nil, nil, nil, nil
+		self:ShowTarget()
+	end
+
+	-- tells the terminal and the eyeball where to look
+	function ENT:ShowTarget(ent, pos)
+		local has = IsValid(ent) or pos ~= nil
+		self:SetTargetEnt(IsValid(ent) and ent or NULL)
+		if has then self:SetTarget(pos or CAGM.TargetPos(ent)) end
+		if self:GetHasTarget() ~= has then self:SetHasTarget(has) end
+	end
+
+	-- the operator may pick anything, also props and machines the seeker would not look for by itself
+	function ENT:IsTrackable(ent)
+		if not IsValid(ent) then return false end
+		if CAGM.Decoys[ent] or CAGM.Classify(ent) then return true end
+		if ent ~= self.Picked then return false end
+
+		return not (ent:IsPlayer() or ent:IsNPC() or ent:IsNextBot()) or ent:Health() > 0
+	end
+
+	-- before the drop: keep following what the operator picked
+	function ENT:IdleTrack(now)
+		local ent = self.Picked
+		if not ent then return end
+
+		if self:IsTrackable(ent) and CAGM.CanSeeEntity(self:GetSeekerPos(), ent, true) then
+			self.LostSince = nil
+		else
+			self.LostSince = self.LostSince or now
+			if not self:IsTrackable(ent) or now - self.LostSince > 3 then return self:ClearOperatorTarget() end
+		end
+
+		self:ShowTarget(ent)
+	end
+
+	function ENT:PostEntityPaste(...)
+		baseclass.Get("ent_jack_gmod_ezcagm_base").PostEntityPaste(self, ...)
+		self:ClearOperatorTarget()
 	end
 
 	function ENT:FindPrey(pos, look)
 		local range = CAGM.CV.SeekerRange:GetFloat()
 		local owner = JMod.GetEZowner(self)
+		-- targets of a bomb are mostly below it
+		look = (look - Vector(0, 0, .35)):GetNormalized()
 		local minDot = math.cos(math.rad(self.SearchCone))
 		local best, bestScore
 
@@ -79,7 +117,7 @@ if SERVER then
 					if dot > minDot then
 						local score = Signature(ent, c.kind) * (dot - minDot + .15) * (1.3 - dist / range)
 
-						if (not best or score > bestScore) and CAGM.HasOptics(pos, CAGM.TargetPos(ent)) then
+						if (not best or score > bestScore) and CAGM.CanSeeEntity(pos, ent, true) then
 							best, bestScore = ent, score
 						end
 					end
@@ -97,15 +135,15 @@ if SERVER then
 		local prey = self.Prey
 
 		if IsValid(prey) then
-			local alive = CAGM.Decoys[prey] or CAGM.Classify(prey)
+			local alive = self:IsTrackable(prey)
 			local d = CAGM.TargetPos(prey) - pos
-			local visible = alive and d:GetNormalized():Dot(look) > math.cos(math.rad(self.TrackCone)) and CAGM.HasOptics(pos, CAGM.TargetPos(prey))
+			local visible = alive and d:GetNormalized():Dot(look) > math.cos(math.rad(self.TrackCone)) and CAGM.CanSeeEntity(pos, prey, true)
 
 			if visible then
 				self.LostSince = nil
 			else
 				self.LostSince = self.LostSince or now
-				if not alive or now - self.LostSince > .7 then prey, self.LostSince = nil, nil end
+				if not alive or now - self.LostSince > (prey == self.Picked and 2 or .7) then prey, self.LostSince = nil, nil end
 			end
 		else
 			prey = nil
@@ -130,7 +168,7 @@ if SERVER then
 		self.Prey = prey
 
 		if not prey then
-			if self:GetHasTarget() then self:SetHasTarget(false) end
+			if self:GetHasTarget() then self:ShowTarget() end
 			-- keep gliding ahead, slightly nose down, while the seeker looks around
 			local flat = Vector(vel.x, vel.y, 0)
 			if flat:LengthSqr() < 1 then flat = Vector(look.x, look.y, 0) end
@@ -143,8 +181,7 @@ if SERVER then
 
 		if (self.NextLook or 0) < now then
 			self.NextLook = now + .1
-			self:SetTarget(tpos)
-			self:SetHasTarget(true)
+			self:ShowTarget(prey)
 		end
 
 		return (CAGM.LeadPoint(pos, math.max(spd, 200), tpos, tvel) - pos):GetNormalized(), prey, tvel

@@ -46,6 +46,7 @@ function ENT:SetupDataTables()
 	self:NetworkVar("Bool", 2, "HasTarget")
 	self:NetworkVar("Entity", 0, "Radar")
 	self:NetworkVar("Entity", 1, "Motor")
+	self:NetworkVar("Entity", 2, "TargetEnt") -- TV/IR: what the seeker follows, NULL for a place
 end
 
 ENT.ShortName = "CAGM"
@@ -420,6 +421,7 @@ if SERVER then
 		end
 
 		self:PollMotor()
+		if self.IdleTrack then self:IdleTrack(now) end
 
 		if IsValid(bomb) then
 			local free = bomb.GetState and bomb:GetState() == STATE_ON and CAGM.IsBombFree(bomb)

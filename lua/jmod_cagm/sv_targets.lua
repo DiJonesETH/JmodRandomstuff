@@ -54,14 +54,6 @@ local function CallNumber(ent, name)
 	end
 end
 
--- flyable and drivable things of the popular vehicle bases plus everything the engine calls a vehicle
-function CAGM.IsBigVehicle(ent)
-	if ent.LVS or ent.IsGlideVehicle or ent.isWacAircraft or ent.IS_DRONE or ent.IsSimfphyscar or ent.IsSWVehicle or ent.IsGredVehicle then return true end
-	if ent:GetClass() == "gmod_sent_vehicle_fphysics_base" then return true end
-
-	return ent:IsVehicle() and ent:GetClass() ~= "prop_vehicle_prisoner_pod"
-end
-
 local function IsWreck(ent)
 	if ent.ExplodedAlready or ent.Destroyed or ent.IsWreck == true then return true end
 	local hp = CallNumber(ent, "GetHP") or CallNumber(ent, "GetCurHealth") or CallNumber(ent, "GetHealth") or (ent.IsGlideVehicle and CallNumber(ent, "GetChassisHealth"))
@@ -159,9 +151,18 @@ function CAGM.TargetVel(ent)
 	return root:GetVelocity()
 end
 
--- terrain and buildings block sensors, props and entities do not
+-- the mask alone does not keep a trace from hitting props, vehicles and our own bomb
+local function OnlyBrushes(ent)
+	return string.StartWith(ent:GetClass(), "func_")
+end
+
+function CAGM.WorldTrace(from, to, mask)
+	return util.TraceLine({start = from, endpos = to, mask = mask or MASK_SOLID_BRUSHONLY, filter = OnlyBrushes})
+end
+
+-- terrain and buildings block sensors; glass, fences, props and entities do not
 function CAGM.HasLOS(from, to)
-	local tr = util.TraceLine({start = from, endpos = to, mask = MASK_SOLID_BRUSHONLY})
+	local tr = CAGM.WorldTrace(from, to, MASK_OPAQUE)
 
 	return not tr.Hit or tr.HitPos:DistToSqr(to) < 32 * 32
 end
@@ -191,18 +192,29 @@ function CAGM.HasOptics(from, to)
 	return CAGM.HasLOS(from, to) and not CAGM.SmokeBlocks(from, to)
 end
 
+-- is any part of the entity in sight: center, roof, sides. optics: smoke gets in the way
+function CAGM.CanSeeEntity(from, ent, optics)
+	local center = CAGM.TargetPos(ent)
+	if optics and CAGM.SmokeBlocks(from, center) then return false end
+	if CAGM.HasLOS(from, center) then return true end
+	local mins, maxs = ent:WorldSpaceAABB()
+	local half = (maxs - mins) * .4
+	local mid = (mins + maxs) * .5
+
+	for _, o in ipairs({Vector(0, 0, half.z), Vector(half.x, 0, half.z * .5), Vector(-half.x, 0, half.z * .5), Vector(0, half.y, half.z * .5), Vector(0, -half.y, half.z * .5)}) do
+		if CAGM.HasLOS(from, mid + o) then return true end
+	end
+
+	return false
+end
+
 function CAGM.IsAirborne(ent)
 	if ent:WaterLevel() > 0 then return false end
 	if ent:IsPlayer() and ent:OnGround() then return false end
 	local pos = CAGM.TargetPos(ent)
 	local bottom = pos.z - ent:WorldSpaceAABB().z
-	local tr = util.TraceLine({
-		start = pos,
-		endpos = pos - Vector(0, 0, math.max(bottom, 0) + CAGM.CV.AirborneHeight:GetFloat()),
-		mask = MASK_SOLID_BRUSHONLY
-	})
 
-	return not tr.Hit
+	return not CAGM.WorldTrace(pos, pos - Vector(0, 0, math.max(bottom, 0) + CAGM.CV.AirborneHeight:GetFloat())).Hit
 end
 
 ---------------------------------------------------------------- decoys

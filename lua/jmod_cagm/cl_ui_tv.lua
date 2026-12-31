@@ -3,7 +3,82 @@ local CAGM = JMod.CAGM
 local SIZE = 768
 local RT, Mat, GrayMat
 local Cam = {} -- term, mod, fov, yaw, pitch, thermal; pos/right/up/forward/tan of the last picture
-local Capturing = false
+local Current -- camera whose picture is being drawn right now
+
+-- Draws what a camera sees into a render target and remembers the geometry of the picture for the overlay.
+-- hide: entities that would block the view
+function CAGM.CaptureView(cam, rt, origin, ang, hide)
+	if Current then return end
+	local hidden = {}
+
+	for _, ent in ipairs(hide) do
+		if not ent:GetNoDraw() then
+			ent:SetNoDraw(true)
+			hidden[#hidden + 1] = ent
+		end
+	end
+
+	Current = cam
+	cam.origin, cam.realFov = origin, cam.fov
+	render.PushRenderTarget(rt)
+	render.Clear(0, 0, 0, 255, true, true)
+
+	local ok, err = pcall(render.RenderView, {
+		origin = origin, angles = ang, x = 0, y = 0, w = SIZE, h = SIZE, aspect = 1, fov = cam.fov, znear = 4,
+		drawviewmodel = false, drawviewer = true, drawhud = false, drawmonitors = false, dopostprocess = false, bloomtone = false
+	})
+
+	render.PopRenderTarget()
+	Current = nil
+
+	for _, ent in ipairs(hidden) do
+		if IsValid(ent) then ent:SetNoDraw(false) end
+	end
+
+	if not ok then ErrorNoHalt("[CAGM] camera picture failed: " .. tostring(err) .. "\n") end
+	cam.pos, cam.f, cam.r, cam.u = origin, ang:Forward(), ang:Right(), ang:Up()
+	cam.tan = math.tan(math.rad(cam.realFov) / 2)
+end
+
+-- The engine may rescale the field of view, overlay and clicks need the one that was really used.
+-- GetViewSetup can also answer with the view of the player: only trust it when it is about our camera.
+hook.Add("PreDrawOpaqueRenderables", "CAGM_Camera", function(_, sky)
+	if not Current or sky or not render.GetViewSetup then return end
+	local view = render.GetViewSetup(true)
+	if not (view and view.origin and view.fov) or view.origin:DistToSqr(Current.origin) > 1 then return end
+	if view.fov > 1 and view.fov < 170 then Current.realFov = view.fov end
+end)
+
+hook.Add("PostDrawOpaqueRenderables", "CAGM_Camera", function(_, sky)
+	if Current and not sky and Current.thermal then CAGM.DrawHotEntities() end
+end)
+
+-- a thermal camera sees through haze
+local function NoFog()
+	if Current and Current.thermal then
+		render.FogMode(MATERIAL_FOG_NONE)
+
+		return true
+	end
+end
+
+hook.Add("SetupWorldFog", "CAGM_Camera", NoFog)
+hook.Add("SetupSkyboxFog", "CAGM_Camera", NoFog)
+
+local function WithChildren(ent, list)
+	list[#list + 1] = ent
+	for _, child in ipairs(ent:GetChildren()) do WithChildren(child, list) end
+
+	return list
+end
+
+-- where the target is on this screen right now, the networked position is only for entities the client does not have
+local function TargetPos(mod)
+	local ent = mod:GetTargetEnt()
+	if IsValid(ent) and not ent:IsDormant() then return ent:LocalToWorld(ent:OBBCenter()) end
+
+	return mod:GetTarget()
+end
 
 -- color and black-and-white material for a render target
 function CAGM.PictureMaterials(name, rt)
@@ -30,42 +105,22 @@ local function Active()
 end
 
 hook.Add("PreRender", "CAGM_TV", function()
-	if Capturing or not RT or not Active() then return end
+	if Current or not RT or not Active() then return end
 	local mod = Cam.mod
 	local origin = mod:GetSeekerPos()
 	local fwd = mod:LocalToWorld(Vector(0, 1, 0)) - mod:GetPos()
-	if mod:GetHasTarget() then fwd = (mod:GetTarget() - origin):GetNormalized() end
+	if mod:GetHasTarget() then fwd = (TargetPos(mod) - origin):GetNormalized() end
 	local ang = fwd:Angle()
 	-- looking around with the mouse is relative to where the seeker points
 	ang.p, ang.y, ang.r = math.Clamp(math.NormalizeAngle(ang.p) + Cam.pitch, -89, 89), ang.y + Cam.yaw, 0
-	Cam.realFov = Cam.fov
-	Capturing = true
-	render.PushRenderTarget(RT)
-	render.Clear(0, 0, 0, 255, true, true)
-
-	local ok, err = pcall(render.RenderView, {
-		origin = origin, angles = ang, x = 0, y = 0, w = SIZE, h = SIZE, aspect = 1, fov = Cam.fov, znear = 4,
-		drawviewmodel = false, drawviewer = true, drawhud = false, drawmonitors = false, dopostprocess = false, bloomtone = false
-	})
-
-	render.PopRenderTarget()
-	Capturing = false
-	if not ok then ErrorNoHalt("[CAGM] seeker picture failed: " .. tostring(err) .. "\n") end
-	Cam.pos, Cam.f, Cam.r, Cam.u = origin, ang:Forward(), ang:Right(), ang:Up()
-	Cam.tan = math.tan(math.rad(Cam.realFov) / 2)
-end)
-
--- the engine may rescale the field of view, clicks need the one that was really used
-hook.Add("PreDrawOpaqueRenderables", "CAGM_TV", function()
-	if not Capturing or not render.GetViewSetup then return end
-	local view = render.GetViewSetup()
-	if view and view.fov and view.fov > 1 and view.fov < 170 then Cam.realFov = view.fov end
+	-- the bomb and everything on it is closer to the camera than the target
+	CAGM.CaptureView(Cam, RT, origin, ang, WithChildren(IsValid(mod:GetParent()) and mod:GetParent() or mod, {}))
 end)
 
 local White = Material("models/debug/debugwhite")
 
 local function IsHot(ent)
-	return ent:IsPlayer() or ent:IsNPC() or ent:IsNextBot() or ent:IsVehicle() or ent.LVS or ent.IsGlideVehicle or ent.isWacAircraft or ent.IsSimfphyscar
+	return ent:IsPlayer() or ent:IsNPC() or ent:IsNextBot() or ent:IsVehicle() or CAGM.IsBigVehicle(ent)
 end
 
 -- warm things glow white
@@ -80,10 +135,6 @@ function CAGM.DrawHotEntities()
 	render.MaterialOverride()
 	render.SuppressEngineLighting(false)
 end
-
-hook.Add("PostDrawOpaqueRenderables", "CAGM_TV", function(_, sky)
-	if Capturing and not sky and Cam.thermal then CAGM.DrawHotEntities() end
-end)
 
 function CAGM.DrawTVPicture(term, x, y, w, h)
 	if Cam.term ~= term or not Active() or not Cam.pos then return false end
@@ -181,14 +232,14 @@ local function OpenTV(ent)
 			local mod = Cam.mod
 
 			if mod:GetHasTarget() then
-				local x, y = Project(mod:GetTarget(), s)
+				local x, y = Project(TargetPos(mod), s)
 
 				if x and x > 0 and y > 0 and x < s and y < s then
 					surface.SetDrawColor(C.red)
 					surface.DrawOutlinedRect(ox + x - 18, oy + y - 18, 36, 36)
 				end
 
-				draw.SimpleTextOutlined(CAGM.L("cagm tracking") .. string.format("  %d u", mod:GetTarget():Distance(Cam.pos)), "CAGM-Menu", ox + 12, oy + 10, C.red, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP, 1, color_black)
+				draw.SimpleTextOutlined(CAGM.L("cagm tracking") .. string.format("  %d u", TargetPos(mod):Distance(Cam.pos)), "CAGM-Menu", ox + 12, oy + 10, C.red, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP, 1, color_black)
 			end
 
 			draw.SimpleTextOutlined(string.format("%d u/s   H %d   FOV %d", mod:GetVelocity():Length(), Cam.pos.z, Cam.fov), "CAGM-Menu", ox + s - 12, oy + 10, C.text, TEXT_ALIGN_RIGHT, TEXT_ALIGN_TOP, 1, color_black)

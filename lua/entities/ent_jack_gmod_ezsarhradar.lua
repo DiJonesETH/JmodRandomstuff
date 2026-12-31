@@ -106,7 +106,7 @@ if SERVER then
 		local pos, from = CAGM.TargetPos(ent), self:GetAntennaPos()
 		local range = self:GetRange() * (rangeMult or 1)
 
-		return pos:DistToSqr(from) < range * range and (self.Emits and CAGM.HasLOS or CAGM.HasOptics)(from, pos)
+		return pos:DistToSqr(from) < range * range and CAGM.CanSeeEntity(from, ent, not self.Emits)
 	end
 
 	function ENT:Scan()

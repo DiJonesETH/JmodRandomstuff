@@ -3,7 +3,6 @@ local CAGM = JMod.CAGM
 local SIZE = 768
 local RT, Mat, GrayMat
 local Cam = {} -- term, fov, yaw, pitch, thermal, visible; pos/f/r/u/tan describe the last picture
-local Capturing = false
 CAGM.IRCam = Cam
 
 local function Setup()
@@ -13,35 +12,19 @@ local function Setup()
 end
 
 hook.Add("PreRender", "CAGM_IR", function()
-	if Capturing or not RT or not Cam.visible or not IsValid(Cam.term) or Cam.term:GetState() ~= 1 then return end
-	local ang = Angle(Cam.pitch, Cam.yaw, 0)
-	local origin = Cam.term:GetAntennaPos() + ang:Forward() * 10
-	Cam.realFov = Cam.fov
-	Capturing = true
-	render.PushRenderTarget(RT)
-	render.Clear(0, 0, 0, 255, true, true)
+	local term = Cam.term
+	if not RT or not Cam.visible or not IsValid(term) or term:GetState() ~= 1 then return end
+	local origin, lock = term:GetAntennaPos(), term:GetLock()
 
-	local ok, err = pcall(render.RenderView, {
-		origin = origin, angles = ang, x = 0, y = 0, w = SIZE, h = SIZE, aspect = 1, fov = Cam.fov, znear = 4,
-		drawviewmodel = false, drawviewer = true, drawhud = false, drawmonitors = false, dopostprocess = false, bloomtone = false
-	})
+	-- a new lock turns the camera to the target, it stays there until the operator turns it away
+	if lock ~= Cam.lock then Cam.lock, Cam.follow = lock, IsValid(lock) end
 
-	render.PopRenderTarget()
-	Capturing = false
-	if not ok then ErrorNoHalt("[CAGM] IR camera failed: " .. tostring(err) .. "\n") end
-	Cam.pos, Cam.f, Cam.r, Cam.u = origin, ang:Forward(), ang:Right(), ang:Up()
-	Cam.tan = math.tan(math.rad(Cam.realFov) / 2)
-end)
+	if Cam.follow and IsValid(lock) and not lock:IsDormant() then
+		local want = (lock:LocalToWorld(lock:OBBCenter()) - origin):Angle()
+		Cam.yaw, Cam.pitch = want.y, math.Clamp(math.NormalizeAngle(want.p), -85, 40)
+	end
 
--- the engine may rescale the field of view, the overlay needs the real one
-hook.Add("PreDrawOpaqueRenderables", "CAGM_IR", function()
-	if not Capturing or not render.GetViewSetup then return end
-	local view = render.GetViewSetup()
-	if view and view.fov and view.fov > 1 and view.fov < 170 then Cam.realFov = view.fov end
-end)
-
-hook.Add("PostDrawOpaqueRenderables", "CAGM_IR", function(_, sky)
-	if Capturing and not sky and Cam.thermal then CAGM.DrawHotEntities() end
+	CAGM.CaptureView(Cam, RT, origin, Angle(Cam.pitch, Cam.yaw, 0), {term})
 end)
 
 local function Project(pos, s)
@@ -56,7 +39,7 @@ end
 function CAGM.SetupIRView(ent, pic, getContacts, lock, isLocked)
 	Setup()
 	local C = CAGM.Colors
-	Cam.term, Cam.pos, Cam.visible = ent, nil, true
+	Cam.term, Cam.pos, Cam.visible, Cam.lock, Cam.follow = ent, nil, true, NULL, false
 	Cam.fov, Cam.yaw, Cam.pitch, Cam.thermal = 70, ent:GetAngles().y, 0, true
 	pic.Size, pic.OX, pic.OY = 1, 0, 0
 
@@ -66,6 +49,7 @@ function CAGM.SetupIRView(ent, pic, getContacts, lock, isLocked)
 	end
 
 	local function Turn(yaw, pitch)
+		if yaw ~= 0 or pitch ~= 0 then Cam.follow = false end
 		Cam.yaw = (Cam.yaw + yaw) % 360
 		Cam.pitch = math.Clamp(Cam.pitch + pitch, -85, 40)
 	end
@@ -90,7 +74,7 @@ function CAGM.SetupIRView(ent, pic, getContacts, lock, isLocked)
 		local best, bestDist
 
 		for _, c in ipairs(getContacts()) do
-			local x, y = Project(c.pos, self.Size)
+			local x, y = Project(CAGM.ContactPos(c), self.Size)
 
 			if x then
 				local d = (self.OX + x - mx) ^ 2 + (self.OY + y - my) ^ 2
@@ -98,7 +82,10 @@ function CAGM.SetupIRView(ent, pic, getContacts, lock, isLocked)
 			end
 		end
 
-		if best then lock(best) end
+		if best then
+			lock(best)
+			Cam.follow = isLocked(best)
+		end
 	end
 
 	function pic:OnMouseReleased()
@@ -161,10 +148,11 @@ function CAGM.SetupIRView(ent, pic, getContacts, lock, isLocked)
 		for _, c in ipairs(getContacts()) do
 			local locked = isLocked(c)
 			local col = locked and C.red or c.friendly and C.blue or C.amber
-			local d = c.pos - Cam.pos
+			local pos = CAGM.ContactPos(c)
+			local d = pos - Cam.pos
 			surface.SetDrawColor(col)
 			surface.DrawRect(StripX(math.deg(math.atan2(d.y, d.x))) - 1, by, 3, 14)
-			local x, y = Project(c.pos, s)
+			local x, y = Project(pos, s)
 
 			if x and x > 0 and y > 0 and x < s and y < s then
 				surface.DrawOutlinedRect(ox + x - 16, oy + y - 16, 32, 32)

@@ -18,7 +18,7 @@ surface = only("CreateFont PlaySound SetMaterial DrawTexturedRect", {
 })
 local function text(t, f, x, y, c) assert(t ~= nil and f and type(x) == "number" and type(y) == "number" and (c == nil or type(c) == "table"), "bad text call") Drawn.texts = Drawn.texts + 1 end
 draw = only("RoundedBox", {SimpleText = text, SimpleTextOutlined = text, DrawText = text})
-render = only("SetMaterial DrawSprite PushRenderTarget PopRenderTarget Clear FogMode", {GetViewSetup = function() return {fov = 60} end, SuppressEngineLighting = function() end, MaterialOverride = function() end,
+render = only("SetMaterial DrawSprite PushRenderTarget PopRenderTarget Clear FogMode", {GetViewSetup = function() return {fov = 106, origin = Vector(100, 0, 0)} end, SuppressEngineLighting = function() end, MaterialOverride = function() end,
 	RenderView = function(v) if v.ortho then Drawn.view = v else assert(v.fov) Drawn.tv = v for _, h in pairs(hook._h.PreDrawOpaqueRenderables) do h() end for _, h in pairs(hook._h.PostDrawOpaqueRenderables) do h() end end end})
 cam = only("Start3D2D End3D2D")
 vgui = {}
@@ -63,6 +63,7 @@ local EM = getmetatable(getmetatable(probe).__index).__index
 probe:Remove()
 function EM:DrawModel() local r = self.GetRenderMesh and self:GetRenderMesh() assert(r and r.Mesh and r.Material and r.Matrix, "DrawModel without a mesh") end
 function EM:SetRenderBounds() end
+function EM:SetNoDraw(b) self._GetNoDraw = b end
 function EM:IsDormant() return false end
 function ParticleEmitter() return stub({Add = function() return stub() end}) end
 function EM:WorldToLocalAngles(a) return a end

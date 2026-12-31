@@ -34,7 +34,7 @@ if SERVER then
 		if vel:Dot(to) < 0 and dist < turnRadius * 2 and not boosting then return (to:GetNormalized() - Vector(0, 0, 1.5)):GetNormalized() end
 
 		if not self.Ceiling then
-			local up = util.TraceLine({start = pos, endpos = pos + Vector(0, 0, 30000), mask = MASK_SOLID_BRUSHONLY})
+			local up = CAGM.WorldTrace(pos, pos + Vector(0, 0, 30000))
 			self.Ceiling = up.HitPos.z - 600
 		end
 

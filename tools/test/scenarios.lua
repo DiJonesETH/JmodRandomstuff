@@ -724,3 +724,49 @@ Scenario("ramjet can be taken off", function()
 	assert(IsValid(r), "went away with the bomb")
 	return true, "engine stops, bomb is free"
 end)
+
+Scenario("sensors are not blocked by the target, props or the own bomb", function()
+	local r = Terminal("ezirterminal")
+	local plane = MakeTarget(Vector(4000, 0, 2500), Vector())
+	local prop = MakeTarget(Vector(2000, 0, 1270), Vector(), nil, "prop_physics")
+	World.solids = {plane, prop, r}
+	Run(1.2)
+	assert(CAGM.IsAirborne(plane), "the plane stands on itself")
+	assert(r:TryLock(plane), "not seen")
+	plane:Remove()
+	local car = MakeTarget(Vector(5000, 0, 20), Vector(0, 300, 0))
+	local b = MakeBomb("ent_jack_gmod_ezbomb", Vector(0, 0, 3500), Vector(1200, 0, 0), EAST)
+	local m = MakeModule("tvir", b)
+	World.solids = {b, m, car}
+	Run(1.5)
+	assert(m.Prey == car and m:GetTargetEnt() == car, "seeker does not see the car")
+	return true, "IR terminal and TV/IR seeker"
+end)
+
+Scenario("TV seeker follows a picked entity before and after the drop", function()
+	local out = {}
+	for _, class in ipairs({"prop_physics", "simfphys"}) do
+		local t = MakeTarget(Vector(4000, -500, 20), Vector(0, 300, 0), nil, class)
+		if class == "simfphys" then t.IsSimfphyscar = true end
+		local plane = MakeTarget(Vector(0, 0, 3000), Vector(0, 0, 0))
+		local b = MakeBomb("ent_jack_gmod_ezbomb", Vector(0, 0, 3000), Vector(), EAST)
+		local m = MakeModule("tvir", b)
+		constraint.Weld(b, plane)
+		World.solids = {t, b, m}
+		Run(.5)
+		local from = m:GetSeekerPos()
+		local ent, pos = CAGM.PickTarget(m, from, (CAGM.TargetPos(t) - from):GetNormalized())
+		assert(ent == t and not pos, class .. ": click missed")
+		m:SetOperatorTarget(ent)
+		Run(2)
+		assert(m:GetHasTarget() and m:GetTarget():Distance(CAGM.TargetPos(t)) < 60, class .. ": not followed on the rack")
+		constraint.RemoveAll(b)
+		b._phys.vel = Vector(900, 0, 0)
+		local miss
+		assert(Run(30, function() if IsValid(b) then miss = CAGM.HullDistance(t, b:GetPos()) end end), "no impact")
+		assert(miss < 150, class .. ": miss " .. miss)
+		out[#out + 1] = string.format("%s: %.0f u", class, miss)
+		t:Remove() plane:Remove()
+	end
+	return true, table.concat(out, ", ")
+end)

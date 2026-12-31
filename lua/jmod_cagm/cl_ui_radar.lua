@@ -11,12 +11,22 @@ net.Receive("CAGM_Contacts", function()
 			name = net.ReadString(),
 			friendly = net.ReadBool(),
 			pos = Vector(net.ReadFloat(), net.ReadFloat(), net.ReadFloat()),
-			speed = net.ReadFloat()
+			vel = Vector(net.ReadFloat(), net.ReadFloat(), net.ReadFloat()),
+			time = CurTime()
 		}
+		list[i].speed = list[i].vel:Length()
 	end
 
 	if IsValid(radar) then Contacts[radar] = list end
 end)
+
+-- the list arrives four times a second, a fast aircraft is somewhere else by the time it is drawn
+function CAGM.ContactPos(c)
+	local ent = Entity(c.index)
+	if IsValid(ent) and not ent:IsDormant() then return ent:LocalToWorld(ent:OBBCenter()) end
+
+	return c.pos + c.vel * math.Clamp(CurTime() - c.time, 0, 1)
+end
 
 local function OpenRadar(ent)
 	local C, CMD = CAGM.Colors, CAGM.CMD

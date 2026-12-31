@@ -59,6 +59,14 @@ CAGM.BombGeometry = {
 	ent_jack_gmod_ezclusterminebomb = {nose = X, center = Vector(0, 0, 0), radius = 8}
 }
 
+-- flyable and drivable things of the popular vehicle bases plus everything the engine calls a vehicle
+function CAGM.IsBigVehicle(ent)
+	if ent.LVS or ent.IsGlideVehicle or ent.isWacAircraft or ent.IS_DRONE or ent.IsSimfphyscar or ent.IsSWVehicle or ent.IsGredVehicle then return true end
+	if ent:GetClass() == "gmod_sent_vehicle_fphysics_base" then return true end
+
+	return ent:IsVehicle() and ent:GetClass() ~= "prop_vehicle_prisoner_pod"
+end
+
 function CAGM.IsBomb(ent)
 	return IsValid(ent) and ent.EZbomb == true
 end

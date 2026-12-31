@@ -128,7 +128,7 @@ if SERVER then
 		if boosting then spd = math.max(spd, self.MaxSpeed * .8) end
 		local lead = CAGM.LeadPoint(pos, math.max(spd, 200), tpos, tvel)
 		-- a diving target will not go through the ground
-		local tr = util.TraceLine({start = tpos, endpos = lead, mask = MASK_SOLID_BRUSHONLY})
+		local tr = CAGM.WorldTrace(tpos, lead)
 
 		return tr.Hit and tr.HitPos or lead
 	end

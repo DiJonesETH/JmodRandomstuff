@@ -72,7 +72,7 @@ assert(gnssSent > 0)
 
 N.queue = {radar}
 N.handlers.CAGM_Radar()
-N.queue = {radar, 2, made.ezcagm_tvir:EntIndex(), "Plane", false, 900, 900, 2000, 1100, 77, "Friend", true, -900, 100, 800, 0}
+N.queue = {radar, 2, made.ezcagm_tvir:EntIndex(), "Plane", false, 900, 900, 2000, 1100, 0, 0, 77, "Friend", true, -900, 100, 800, 0, 0, 0}
 N.handlers.CAGM_Contacts()
 assert(#N.queue == 0, "server and client disagree about the contact message")
 made.ezcagm_sarh:SetRadar(radar)
@@ -86,10 +86,17 @@ N.handlers.CAGM_Radar()
 made.ezirterminal:SetState(1)
 hook._h.PreRender.CAGM_IR()
 assert(Drawn.tv and CAGM.IRCam.pos, "no picture from the IR camera")
-N.queue = {made.ezirterminal, 1, 5, "Plane", false, CAGM.IRCam.pos.x + 900, CAGM.IRCam.pos.y, CAGM.IRCam.pos.z, 10}
+N.queue = {made.ezirterminal, 1, 5, "Plane", false, CAGM.IRCam.pos.x + 900, CAGM.IRCam.pos.y, CAGM.IRCam.pos.z, 1000, 0, 0}
+assert(math.abs(CAGM.IRCam.tan - math.tan(math.rad(CAGM.IRCam.fov) / 2)) < 1e-9, "took the field of view of the player")
 N.handlers.CAGM_Contacts()
 Poke()
 made.ezirterminal:Draw()
+-- the camera turns to a locked target
+made.ezcagm_tvir:SetPos(CAGM.IRCam.pos + Vector(0, 900, 300))
+made.ezirterminal:SetLock(made.ezcagm_tvir)
+hook._h.PreRender.CAGM_IR()
+local aim = made.ezcagm_tvir:LocalToWorld(made.ezcagm_tvir:OBBCenter()) - CAGM.IRCam.pos
+assert(CAGM.IRCam.f:Dot(aim:GetNormalized()) > .999, "camera does not follow the lock")
 for _, k in ipairs({"sarh", "arh", "ir"}) do made["ezherocket_" .. k]:SetState(2) made["ezherocket_" .. k]:Draw() end
 made.ezircm:SetActive(true) made.ezircm:SetParent(made.ezcagm_tvir) made.ezircm:Draw()
 made.ezcagm_smoke:SetCloud(true) made.ezcagm_smoke:Think()
