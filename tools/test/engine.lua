@@ -259,6 +259,7 @@ sound = {Play = function() end}
 net = setmetatable({}, {__index = function() return function() end end})
 bit = bit or require("bit")
 function CreateConVar(_, d) return {GetFloat = function() return tonumber(d) end, GetBool = function() return tonumber(d) ~= 0 end} end
+function GetConVar() return {GetFloat = function() return 600 end} end
 EffectData = function() return setmetatable({}, {__index = function() return function() end end}) end
 language = {Add = function() end}
 function ErrorNoHalt(m) error(m) end

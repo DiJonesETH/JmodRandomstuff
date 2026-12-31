@@ -11,6 +11,8 @@ ENT.JModEZstorable = true
 ENT.FuelBurn = 4
 ENT.ThrustForce = 120000
 ENT.FuseTime = 20
+ENT.Mass = 40
+ENT.AeroDragMult = .1
 ---
 ENT.MeshName = "rocket_sarh"
 ENT.ShortName = "HE-S"
@@ -67,8 +69,20 @@ if SERVER then
 		return true
 	end
 
-	function ENT:OnLaunch()
-		self.LaunchTime, self.LastFly = CurTime(), CurTime()
+	-- The rocket of JMod was rewritten in June 2026. Everything that happens after the launch is done here,
+	-- so that both the old and the new version work as a base.
+	function ENT:GetNoseDir()
+		return -self:GetRight()
+	end
+
+	function ENT:Launch(...)
+		baseclass.Get("ent_jack_gmod_ezherocket").Launch(self, ...)
+		if self:GetState() == STATE_LAUNCHED and not self.LaunchTime then self:StartFlight() end
+	end
+
+	function ENT:StartFlight()
+		self.LaunchTime, self.LastFly, self.NextTrail = CurTime(), CurTime(), 0
+		self.FuelLeft = 100
 		self.SeenDecoys, self.NextJam, self.NextNotify = {}, 0, 0
 
 		-- not linked by hand: use a friendly terminal that has a lock
@@ -82,12 +96,11 @@ if SERVER then
 		end
 	end
 
-	-- the flight model below replaces the drag and the ballistic aiming of the unguided rocket
+	-- only called by the new version: thrust and steering are in Fly
 	function ENT:PhysicsSimulate(phys, dt)
-		if self:GetState() ~= STATE_LAUNCHED then self:AeroDrag(self:GetNoseDir(), self.AeroDragMult, nil, dt) return SIM_NOTHING end
-		if self.FuelLeft <= 0 then return SIM_NOTHING end
+		if self:GetState() ~= STATE_LAUNCHED then self:AeroDrag(self:GetNoseDir(), self.AeroDragMult, nil, dt) end
 
-		return vector_origin, NoseLocal * (self.ThrustForce / phys:GetMass()), SIM_LOCAL_ACCELERATION
+		return SIM_NOTHING
 	end
 
 	function ENT:FindPrey(pos)
@@ -111,10 +124,27 @@ if SERVER then
 		self.LastFly = now
 		local phys = self:GetPhysicsObject()
 		if dt <= 0 or not IsValid(phys) or not phys:IsMotionEnabled() then return end
+		if now - self.LaunchTime > self.FuseTime then return self:Detonate() end
 		local pos, vel = self:GetPos(), phys:GetVelocity()
 		local prey = self:FindPrey(pos)
 		local boosting = self.FuelLeft > 0
 		local nose = self:GetNoseDir()
+
+		if boosting then
+			self.FuelLeft = math.max(self.FuelLeft - self.FuelBurn * 10 * dt, 0)
+			local push = nose * (self.ThrustForce / self.Mass * dt)
+			phys:ApplyForceCenter(push * phys:GetMass())
+			vel = vel + push
+
+			if self.NextTrail <= now then
+				self.NextTrail = now + .05
+				local eff = EffectData()
+				eff:SetOrigin(pos)
+				eff:SetNormal(-nose)
+				eff:SetScale(1)
+				util.Effect("eff_jack_gmod_rockettrail", eff, true, true)
+			end
+		end
 
 		if IsValid(prey) and not CAGM.Decoys[prey] then
 			if self.UsesRadar and self.NextNotify <= now then
@@ -158,10 +188,12 @@ if SERVER then
 	function ENT:Think()
 		if self:GetState() ~= STATE_LAUNCHED then return baseclass.Get("ent_jack_gmod_ezherocket").Think(self) end
 
-		-- fuel, trail and wire run ten times a second in the base, steering runs every tick
-		if (self.NextBase or 0) <= CurTime() then
-			self.NextBase = CurTime() + .1
-			baseclass.Get("ent_jack_gmod_ezherocket").Think(self)
+		-- launched by something that only changed the state
+		if not self.LaunchTime then self:StartFlight() end
+
+		if istable(WireLib) then
+			WireLib.TriggerOutput(self, "State", self:GetState())
+			WireLib.TriggerOutput(self, "Fuel", self.FuelLeft)
 		end
 
 		self:Fly()
@@ -173,7 +205,7 @@ if SERVER then
 	function ENT:PostEntityPaste(ply)
 		JMod.SetEZowner(self, ply)
 		self:SetRadar(NULL)
-		self.Prey, self.Main = nil, nil
+		self.Prey, self.Main, self.LaunchTime = nil, nil, nil
 	end
 elseif CLIENT then
 	local CAGM = JMod.CAGM

@@ -514,3 +514,21 @@ Scenario("TV operator changes the target in flight", function()
 	local hit = Run(30)
 	return hit and hit.pos:Distance(want) < 150, string.format("vehicle picked, then ground point hit with %.0f u", hit and hit.pos:Distance(want) or -1)
 end)
+
+Scenario("rocket launched through JMod's own command", function()
+	local r = Terminal("ezsarhradar")
+	local t = MakeTarget(Vector(5000, -1500, 2500), Vector(0, 350, 0))
+	Run(1.2)
+	assert(r:TryLock(t))
+	-- not linked, armed by hand, Launch() called directly; the second one only had its state changed
+	for i = 1, 2 do
+		local k = ents.Create("ent_jack_gmod_ezherocket_sarh")
+		k:SetPos(Vector(200, i * 50, 20)) k:SetAngles(EAST) k:Spawn() k._phys.mass = k.Mass
+		k:SetState(1)
+		if i == 1 then k:Launch() else k:SetState(2) end
+		k.Detonate = function(s) s:Remove() end
+		Run(.5)
+		assert(k.LaunchTime and k:GetRadar() == r and k:GetVelocity():Length() > 500, "is not flying")
+	end
+	return true, "flies, finds the radar by itself"
+end)
