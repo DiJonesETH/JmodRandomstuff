@@ -8,6 +8,7 @@ ENT.PrintName = "EZ CAGM GNSS"
 ENT.Spawnable = true
 ENT.AdminSpawnable = true
 ENT.Kind = "gnss"
+ENT.ShortName = "CAGM-G"
 
 if SERVER then
 	local CAGM = JMod.CAGM

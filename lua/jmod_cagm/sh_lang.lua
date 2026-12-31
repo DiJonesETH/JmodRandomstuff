@@ -16,7 +16,19 @@ local Text = {
 	["cagm hint sticker"] = {"Hold it against a vehicle and release E to stick it there. ALT+E takes it off.", "Поднесите к технике и отпустите E, чтобы закрепить. ALT+E снимает."},
 	["cagm hint launcher"] = {"E: test shot. Flares are reloaded with chemicals, chaff with aluminum. Remotely: jmod_ez_flare", "E: пробный отстрел. ЛТЦ заряжаются химикатами, дипольные отражатели алюминием. Дистанционно: jmod_ez_flare"},
 	["cagm hint motor"] = {"High-Energy motors only fit the EZ CAGM SARH.", "Высокоэнергетический мотор подходит только к EZ CAGM SARH."},
+	["cagm hint smoke"] = {"E or jmod_ez_smoke: fire all loaded smoke charges. Reload with chemicals.", "E или jmod_ez_smoke: отстрел всех дымовых зарядов. Перезарядка химикатами."},
+	["cagm hint ircm"] = {"Works on its own. E switches it on and off.", "Работает сама. E включает и выключает."},
+	["cagm hint rocket"] = {"E: pick up, ALT+E: arm. Link it at a terminal, lock an airborne vehicle and launch.", "E: взять, ALT+E: взвести. Привяжите к терминалу, захватите технику в воздухе и запускайте."},
+	["cagm hint irterm"] = {"E: screen. ALT+E: power. Lock an air target, link an EZ HE Rocket IR and launch.", "E: экран. ALT+E: питание. Захватите воздушную цель, привяжите EZ HE Rocket IR и запускайте."},
+	["cagm hint tvterm"] = {"E: screen. Link a CAGM TV-IR nearby, then click on the picture to change its target.", "E: экран. Привяжите CAGM TV-IR рядом, затем щёлкните по картинке, чтобы сменить цель."},
 	-- menus
+	["cagm ir title"] = {"IR SEARCH AND TRACK", "ТЕРМИНАЛ IR"},
+	["cagm tv title"] = {"TV/IR WEAPON CONTROL", "ТЕРМИНАЛ TV/IR"},
+	["cagm tvhelp"] = {"LMB: set target   RMB drag: look around   wheel: zoom", "ЛКМ: указать цель   ПКМ: осмотреться   колесо: масштаб"},
+	["cagm novideo"] = {"NO VIDEO: link a CAGM TV-IR", "НЕТ ВИДЕО: привяжите CAGM TV-IR"},
+	["cagm thermal"] = {"THERMAL", "ТЕПЛОВИЗОР"},
+	["cagm auto"] = {"AUTO TARGETING", "АВТОПОИСК"},
+	["cagm tracking"] = {"TRACKING", "СОПРОВОЖДЕНИЕ"},
 	["cagm map title"] = {"GNSS MISSION TERMINAL", "ТЕРМИНАЛ GNSS"},
 	["cagm sat"] = {"SATELLITE", "СПУТНИК"},
 	["cagm topo"] = {"TERRAIN", "РЕЛЬЕФ"},
@@ -78,6 +90,11 @@ local function Register()
 	H["ent_jack_gmod_ezrocketmotor_he"] = {LangKey = "cagm hint motor"}
 	H["ent_jack_gmod_ezgnssterminal"] = {LangKey = "cagm hint terminal"}
 	H["ent_jack_gmod_ezsarhradar"] = {LangKey = "cagm hint radar"}
+	H["ent_jack_gmod_ezirsmoke"] = {LangKey = "cagm hint sticker", Followup = "cagm hint smoke"}
+	H["ent_jack_gmod_ezircm"] = {LangKey = "cagm hint sticker", Followup = "cagm hint ircm"}
+	for _, k in ipairs({"sarh", "arh", "ir"}) do H["ent_jack_gmod_ezherocket_" .. k] = {LangKey = "cagm hint rocket"} end
+	H["ent_jack_gmod_ezirterminal"] = {LangKey = "cagm hint irterm"}
+	H["ent_jack_gmod_eztvterminal"] = {LangKey = "cagm hint tvterm"}
 	H["ent_jack_gmod_ezrwr"] = {LangKey = "cagm hint sticker"}
 	H["ent_jack_gmod_ezcmlauncher"] = {LangKey = "cagm hint sticker", Followup = "cagm hint launcher"}
 end

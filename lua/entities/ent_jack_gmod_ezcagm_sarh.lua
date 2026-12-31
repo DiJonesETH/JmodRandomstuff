@@ -8,6 +8,7 @@ ENT.PrintName = "EZ CAGM SARH"
 ENT.Spawnable = true
 ENT.AdminSpawnable = true
 ENT.Kind = "sarh"
+ENT.ShortName = "CAGM-S"
 ENT.FuseRadius = 170
 ENT.TrackCone = 75
 

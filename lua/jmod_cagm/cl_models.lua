@@ -772,7 +772,7 @@ CAGM.Models.ircm_lamp = function()
 end
 
 -- three smoke mortars in a fan, long axis X like the chaff launcher, muzzles towards -Y of the mesh (front of the block)
-CAGM.SmokeTubes = {{-7, -26}, {0, 0}, {7, 26}} -- x, fan angle
+CAGM.SmokeTubes = CAGM.SmokeTubes or {{-7, -26}, {0, 0}, {7, 26}} -- x, fan angle
 CAGM.Models.smoke = function()
 	local b = NewBuilder()
 	b:box("rubber", -11.4, -5.4, -5.9, 11.4, 5.4, -5.1)

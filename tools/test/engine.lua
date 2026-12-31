@@ -113,6 +113,7 @@ function EM:EntIndex() return self._index end
 function EM:GetClass() return self._class end
 for _, n in ipairs({"SetModel", "SetSolid", "SetMoveType", "DrawShadow", "SetUseType", "EmitSound", "StopSound", "SetMaterial", "SetSkin", "SetCollisionGroup", "SetNoDraw", "SetNotSolid", "TakePhysicsDamage", "RemoveCallback", "Fire", "ForcePlayerDrop", "SetModelScale", "SetNW2Bool"}) do EM[n] = function() end end
 for _, n in ipairs({"IsPlayer", "IsNPC", "IsNextBot", "IsWorld", "IsVehicle", "IsPlayerHolding", "GetNoDraw", "IsOnFire"}) do EM[n] = function(s) return s["_" .. n] or false end end
+function EM:StartMotionController() self._motion = true end
 function EM:WaterLevel() return 0 end
 function EM:Health() return 100 end
 function EM:PhysicsInit()
@@ -262,6 +263,7 @@ EffectData = function() return setmetatable({}, {__index = function() return fun
 language = {Add = function() end}
 function ErrorNoHalt(m) error(m) end
 FCVAR_ARCHIVE, FCVAR_REPLICATED, FCVAR_NOTIFY = 1, 2, 4
+SIM_NOTHING, SIM_LOCAL_ACCELERATION = 0, 1
 SOLID_VPHYSICS, MOVETYPE_VPHYSICS, SIMPLE_USE, ONOFF_USE, USE_ON, USE_OFF, OBS_MODE_NONE, D_LI, TEAM_UNASSIGNED = 1, 2, 3, 4, 1, 0, 0, 3, 1001
 
 ---------------------------------------------------------------- simulation
@@ -281,6 +283,10 @@ function StepWorld()
 		if p and not e._removed and p.motion and not IsValid(e._parent) and not constraint._w[e] and not e._static then
 			if not p.nograv then p.vel = p.vel + World.gravity * World.dt end
 			if p.damp then p.vel = p.vel * math.max(0, 1 - p.damp * World.dt) end
+			if e._motion and e.PhysicsSimulate then
+				local _, lin, mode = e:PhysicsSimulate(p, World.dt)
+				if mode == SIM_LOCAL_ACCELERATION then p.vel = p.vel + rotv(e._m, lin) * World.dt end
+			end
 			local mv, l = physenv._s.MaxVelocity, p.vel:Length()
 			if l > mv then p.vel = p.vel * (mv / l) end
 			local old = Vector(p.vel)

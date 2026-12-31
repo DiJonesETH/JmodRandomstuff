@@ -20,11 +20,25 @@ ENT.StaticPerfSpecs = {
 	Armor = 1
 }
 
+ENT.LinkClasses = {
+	ent_jack_gmod_ezcagm_sarh = true,
+	ent_jack_gmod_ezherocket_sarh = true,
+	ent_jack_gmod_ezherocket_arh = true
+}
+ENT.Emits = true -- seen by RWRs
+ENT.HintKey = "cagm hint radar"
+ENT.MenuTitle = "cagm radar title"
+ENT.MeshBody, ENT.MeshHead, ENT.HeadAxle = "radar", "radar_head", 9
+
 local STATE_BROKEN, STATE_OFF, STATE_ON = -1, 0, 1
 
 function ENT:CustomSetupDataTables()
 	self:NetworkVar("Entity", 0, "Lock")
 	self:NetworkVar("Int", 2, "ContactCount")
+end
+
+function ENT:GetRange()
+	return JMod.CAGM.CV.RadarRange:GetFloat()
 end
 
 -- above the console, where the dish is
@@ -84,15 +98,15 @@ if SERVER then
 		if self:GetState() == STATE_OFF and JMod.ShouldAllowControl(self, ply, true) then self:TurnOn(ply) end
 		self.Viewers[ply] = CurTime() + 3
 		CAGM.OpenRadar(self, ply)
-		JMod.Hint(ply, "cagm hint radar")
+		JMod.Hint(ply, self.HintKey)
 	end
 
 	-- can the beam reach this entity
 	function ENT:CanSee(ent, rangeMult)
 		local pos, from = CAGM.TargetPos(ent), self:GetAntennaPos()
-		local range = CAGM.CV.RadarRange:GetFloat() * (rangeMult or 1)
+		local range = self:GetRange() * (rangeMult or 1)
 
-		return pos:DistToSqr(from) < range * range and CAGM.HasLOS(from, pos)
+		return pos:DistToSqr(from) < range * range and (self.Emits and CAGM.HasLOS or CAGM.HasOptics)(from, pos)
 	end
 
 	function ENT:Scan()
@@ -103,7 +117,7 @@ if SERVER then
 
 			if IsValid(ent) and CAGM.Classify(ent) and not CAGM.SamePlatform(ent, self) and CAGM.IsAirborne(ent) and self:CanSee(ent) then
 				contacts[#contacts + 1] = {ent = ent, kind = c.kind, friendly = CAGM.IsFriendly(JMod.GetEZowner(self), ent)}
-				CAGM.NotifyThreat(ent, CAGM.THREAT_SEARCH, self)
+				if self.Emits then CAGM.NotifyThreat(ent, CAGM.THREAT_SEARCH, self) end
 				if #contacts >= 40 then break end
 			end
 		end
@@ -144,7 +158,7 @@ if SERVER then
 		-- a tracked target may dip lower than what is needed to be detected
 		if CAGM.Classify(lock) and self:CanSee(lock, 1.1) then
 			self.LostSince = nil
-			CAGM.NotifyThreat(lock, CAGM.THREAT_LOCK, self)
+			if self.Emits then CAGM.NotifyThreat(lock, CAGM.THREAT_LOCK, self) end
 		else
 			self.LostSince = self.LostSince or now
 
@@ -193,7 +207,7 @@ elseif CLIENT then
 	function ENT:Draw()
 		self:SetRenderBounds(Vector(-40, -40, -40), Vector(40, 40, 70))
 		local base = CAGM.BaseMatrix(self)
-		CAGM.DrawPart(self, CAGM.GetModel("radar"), base)
+		CAGM.DrawPart(self, CAGM.GetModel(self.MeshBody), base)
 		-- dish: sweeps, or stares at the locked target
 		local on, lock = self:GetState() == STATE_ON, self:GetLock()
 		self.HeadYaw, self.HeadPitch = self.HeadYaw or 0, self.HeadPitch or 0
@@ -210,10 +224,10 @@ elseif CLIENT then
 
 		local m = CAGM.SubMatrix(base, CAGM.RadarMast, Angle(0, self.HeadYaw, 0))
 		-- tilt around the yoke axle, 9 units above the mast
-		m:Translate(Vector(0, 0, 9))
+		m:Translate(Vector(0, 0, self.HeadAxle))
 		m:Rotate(Angle(self.HeadPitch, 0, 0))
-		m:Translate(Vector(0, 0, -9))
-		CAGM.DrawPart(self, CAGM.GetModel("radar_head"), m)
+		m:Translate(Vector(0, 0, -self.HeadAxle))
+		CAGM.DrawPart(self, CAGM.GetModel(self.MeshHead), m)
 		if self:GetState() < 0 or self:GetElectricity() <= 0 or EyePos():DistToSqr(self:GetPos()) > 600 * 600 then return end
 
 		CAGM.DrawConsoleScreen(self, function(w, h)

@@ -47,6 +47,25 @@ function ENT:SetupDataTables()
 	self:NetworkVar("Entity", 1, "Motor")
 end
 
+ENT.ShortName = "CAGM"
+
+function ENT:IsFlying()
+	return self:GetState() == STATE_ON
+end
+
+-- text key, is it ready to launch
+function ENT:LaunchStatus()
+	if not self:GetMounted() then return "cagm nobomb", false end
+	if not IsValid(self:GetMotor()) then return "cagm nomotor", false end
+
+	return "cagm ready", true
+end
+
+-- where the camera of the seeker is; entity +Y is forward
+function ENT:GetSeekerPos()
+	return self:LocalToWorld(self:OBBCenter() + Vector(0, 31, .4) * math.max(self:GetVisScale(), .5))
+end
+
 if SERVER then
 	local CAGM = JMod.CAGM
 

@@ -166,6 +166,31 @@ function CAGM.HasLOS(from, to)
 	return not tr.Hit or tr.HitPos:DistToSqr(to) < 32 * 32
 end
 
+-- smoke clouds: [ent] = radius
+CAGM.Smokes = CAGM.Smokes or {}
+
+function CAGM.SmokeBlocks(from, to)
+	local d = to - from
+	local len = d:LengthSqr()
+
+	for cloud, radius in pairs(CAGM.Smokes) do
+		if not IsValid(cloud) then
+			CAGM.Smokes[cloud] = nil
+		else
+			local c = cloud:GetPos()
+			local t = len > 0 and math.Clamp((c - from):Dot(d) / len, 0, 1) or 0
+			if (from + d * t):DistToSqr(c) < radius * radius then return true end
+		end
+	end
+
+	return false
+end
+
+-- for TV and IR sensors
+function CAGM.HasOptics(from, to)
+	return CAGM.HasLOS(from, to) and not CAGM.SmokeBlocks(from, to)
+end
+
 function CAGM.IsAirborne(ent)
 	if ent:WaterLevel() > 0 then return false end
 	if ent:IsPlayer() and ent:OnGround() then return false end
@@ -203,6 +228,22 @@ function CAGM.RollDecoys(seekerPos, target, kind, seen, chance)
 	end
 end
 
+-- [ent] = true
+CAGM.IRCMs = CAGM.IRCMs or {}
+
+-- called four times a second by IR seekers that track something: did a jammer on it win this time
+function CAGM.RollIRCM(target, chance)
+	for ircm in pairs(CAGM.IRCMs) do
+		if not IsValid(ircm) then
+			CAGM.IRCMs[ircm] = nil
+		elseif ircm:GetActive() and IsValid(ircm:GetParent()) and CAGM.SamePlatform(ircm, target) and math.Rand(0, 1) < chance then
+			return true
+		end
+	end
+
+	return false
+end
+
 ---------------------------------------------------------------- radar warning
 CAGM.RWRs = CAGM.RWRs or {} -- [ent] = true
 
@@ -219,33 +260,52 @@ function CAGM.NotifyThreat(target, level, source)
 end
 
 -- launchers mounted on the same platform
-function CAGM.GetLaunchers(ent)
+function CAGM.GetLaunchers(ent, class)
 	local out = {}
 
-	for _, l in ipairs(ents.FindByClass("ent_jack_gmod_ezcmlauncher")) do
+	for _, l in ipairs(ents.FindByClass(class or "ent_jack_gmod_ezcmlauncher")) do
 		if IsValid(l:GetParent()) and CAGM.SamePlatform(l, ent) then out[#out + 1] = l end
 	end
 
 	return out
 end
 
--- launchers of the vehicle the player sits in, otherwise every mounted launcher the player owns
-function CAGM.FireCountermeasures(ply, kind)
-	if not (IsValid(ply) and ply:Alive()) then return 0 end
-	if (ply.CAGM_NextCM or 0) > CurTime() then return 0 end
-	ply.CAGM_NextCM = CurTime() + .3
-	local list, fired = ply:InVehicle() and CAGM.GetLaunchers(ply) or {}, 0
+-- equipment of the vehicle the player sits in, otherwise everything mounted that the player owns
+local function RemoteList(ply, class)
+	local list = ply:InVehicle() and CAGM.GetLaunchers(ply, class) or {}
 
 	if #list == 0 then
-		for _, l in ipairs(ents.FindByClass("ent_jack_gmod_ezcmlauncher")) do
+		for _, l in ipairs(ents.FindByClass(class)) do
 			if IsValid(l:GetParent()) and JMod.GetEZowner(l) == ply then list[#list + 1] = l end
 		end
 	end
 
-	for _, l in ipairs(list) do
+	return list
+end
+
+local function CanFire(ply)
+	if not (IsValid(ply) and ply:Alive()) or (ply.CAGM_NextCM or 0) > CurTime() then return false end
+	ply.CAGM_NextCM = CurTime() + .3
+
+	return true
+end
+
+function CAGM.FireCountermeasures(ply, kind)
+	if not CanFire(ply) then return 0 end
+	local fired = 0
+
+	for _, l in ipairs(RemoteList(ply, "ent_jack_gmod_ezcmlauncher")) do
 		if kind ~= "chaff" and l:Dispense("flare") then fired = fired + 1 end
 		if kind ~= "flare" and l:Dispense("chaff") then fired = fired + 1 end
 	end
+
+	return fired
+end
+
+function CAGM.FireSmoke(ply)
+	if not CanFire(ply) then return 0 end
+	local fired = 0
+	for _, l in ipairs(RemoteList(ply, "ent_jack_gmod_ezirsmoke")) do fired = fired + l:Fire3() end
 
 	return fired
 end
@@ -256,3 +316,4 @@ end
 
 concommand.Add("jmod_ez_flare", Command, nil, "Remotely fires your chaff/flare launchers. Optional argument: flare or chaff.")
 concommand.Add("jmod_cagm_countermeasures", Command, nil, "Same as jmod_ez_flare.")
+concommand.Add("jmod_ez_smoke", function(ply) CAGM.FireSmoke(ply) end, nil, "Remotely fires your IR smoke screens.")

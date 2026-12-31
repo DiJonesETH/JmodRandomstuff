@@ -32,7 +32,7 @@ def world():
         run(re.sub(r"(?m)^(\s*)//", r"\1--", read(path)), cls + ".lua")
         lua.eval("function(c) ENT.ClassName = c RegisterClass(c, ENT) ENT = nil end")(cls)
 
-    for c in ("ezbomb", "ezbigbomb", "ezsmallbomb", "ezhebomb", "ezmoab", "eznuke", "ezthermobaricbomb", "ezclusterbuster", "ezrocketmotor", "ezbombbay"):
+    for c in ("ezbomb", "ezbigbomb", "ezsmallbomb", "ezhebomb", "ezmoab", "eznuke", "ezthermobaricbomb", "ezclusterbuster", "ezrocketmotor", "ezbombbay", "ezherocket"):
         entity(os.path.join(JMOD, "lua/entities", f"ent_jack_gmod_{c}.lua"))
     for f in ("sh_core", "sh_lang", "sv_targets", "sv_guidance", "sv_net"):
         run(read(os.path.join(ROOT, "lua/jmod_cagm", f + ".lua")), f + ".lua")

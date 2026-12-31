@@ -80,17 +80,19 @@ hook.Add("HUDPaint", "CAGM_RWR", function()
 end)
 
 ---------------------------------------------------------------- menu helpers
-function CAGM.SendCmd(ent, cmd, arg)
+function CAGM.SendCmd(ent, cmd, ...)
 	net.Start("CAGM_Cmd")
 	net.WriteEntity(ent)
 	net.WriteUInt(cmd, 4)
 
-	if isvector(arg) then
-		net.WriteFloat(arg.x)
-		net.WriteFloat(arg.y)
-		net.WriteFloat(arg.z)
-	elseif isentity(arg) then
-		net.WriteEntity(arg)
+	for _, arg in ipairs({...}) do
+		if isvector(arg) then
+			net.WriteFloat(arg.x)
+			net.WriteFloat(arg.y)
+			net.WriteFloat(arg.z)
+		elseif isentity(arg) then
+			net.WriteEntity(arg)
+		end
 	end
 
 	net.SendToServer()
@@ -162,13 +164,27 @@ function CAGM.MakeHeader(parent, text)
 	return l
 end
 
--- modules of a class around a terminal, nearest first. extra(mod) may let distant ones in
+-- text, color, ready to launch
+function CAGM.StatusText(m, ent)
+	local C = CAGM.Colors
+	if m:IsFlying() then return CAGM.L("cagm inflight"), C.amber end
+	if m:GetRadar() ~= ent then return CAGM.L("cagm unlinked"), C.dim end
+	local key, ready = m:LaunchStatus()
+
+	return ready and CAGM.L(key) or CAGM.L("cagm linked") .. ", " .. CAGM.L(key), ready and C.green or C.amber, ready
+end
+
+-- modules of a class (or a set of classes) around a terminal, nearest first. extra(mod) may let distant ones in
 function CAGM.FindModules(ent, class, extra)
 	local out = {}
 
-	for _, m in ipairs(ents.FindByClass(class)) do
-		local near = m:GetPos():DistToSqr(ent:GetPos()) <= CAGM.LINK_RANGE ^ 2
-		if near or (extra and extra(m)) then out[#out + 1] = m end
+	for c in pairs(istable(class) and class or {[class] = true}) do
+		if isstring(c) and (not istable(class) or class[c] == true) then
+			for _, m in ipairs(ents.FindByClass(c)) do
+				local near = m:GetPos():DistToSqr(ent:GetPos()) <= CAGM.LINK_RANGE ^ 2
+				if near or (extra and extra(m)) then out[#out + 1] = m end
+			end
+		end
 	end
 
 	table.sort(out, function(a, b)

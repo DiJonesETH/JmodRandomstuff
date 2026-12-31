@@ -5,10 +5,10 @@ function Me:Alive() return true end
 function Me:InVehicle() return true end
 
 local made, spawned = {}, {}
-for _, c in ipairs({"ezcagm_gnss", "ezcagm_tvir", "ezcagm_sarh", "ezrocketmotor_he", "ezgnssterminal", "ezsarhradar", "ezrwr", "ezcmlauncher", "ezcagm_decoy"}) do
+for _, c in ipairs({"ezcagm_gnss", "ezcagm_tvir", "ezcagm_sarh", "ezrocketmotor_he", "ezgnssterminal", "ezsarhradar", "ezrwr", "ezcmlauncher", "ezcagm_decoy", "ezirsmoke", "ezcagm_smoke", "ezircm", "ezherocket_sarh", "ezherocket_arh", "ezherocket_ir", "ezirterminal", "eztvterminal"}) do
 	local e = ents.Create("ent_jack_gmod_" .. c)
 	if c == "ezrocketmotor_he" then e.SetupDataTables = function(s) s:NetworkVar("Int", 0, "State") end end
-	if c == "ezgnssterminal" or c == "ezsarhradar" then e.PhysicsInit = function() end e.CustomInit = nil end
+	if c:find("terminal") or c == "ezsarhradar" then e.PhysicsInit = function() end e.CustomInit = nil end
 	e:Spawn()
 	made[c] = e
 	spawned[#spawned + 1] = e
@@ -76,4 +76,29 @@ assert(#N.queue == 0, "server and client disagree about the contact message")
 made.ezcagm_sarh:SetRadar(radar)
 for _ = 1, 6 do World.time = World.time + .3 Poke() end
 assert(#N.sent > gnssSent)
+
+-- IR terminal shares the menu, TV terminal has a picture
+N.queue = {made.ezirterminal} made.ezirterminal:SetElectricity(50)
+made.ezherocket_ir:SetRadar(made.ezirterminal)
+N.handlers.CAGM_Radar()
+Poke()
+for _, k in ipairs({"sarh", "arh", "ir"}) do made["ezherocket_" .. k]:SetState(2) made["ezherocket_" .. k]:Draw() end
+made.ezircm:SetActive(true) made.ezircm:SetParent(made.ezcagm_tvir) made.ezircm:Draw()
+made.ezcagm_smoke:SetCloud(true) made.ezcagm_smoke:Think()
+local tv, mod = made.eztvterminal, made.ezcagm_tvir
+tv:SetElectricity(50) mod:SetRadar(tv)
+N.queue = {tv}
+N.handlers.CAGM_TV()
+World.time = World.time + 1
+local sent = #N.sent
+for _ = 1, 3 do World.time = World.time + .3 Poke() hook._h.PreRender.CAGM_TV() end
+assert(Drawn.tv and CAGM.TVCam.pos, "no picture from the seeker")
+tv:Draw()
+-- a click has to point at what is drawn there
+local x, y = CAGM.TVProject(CAGM.TVCam.pos + CAGM.TVRay(500, 130, 700) * 900, 700)
+assert(math.abs(x - 500) < .01 and math.abs(y - 130) < .01, "click and picture disagree")
+Poke()
+local pick
+for i = sent, #N.sent do if N.sent[i][3] == CAGM.CMD.TV_PICK then pick = N.sent[i] end end
+assert(pick and #pick == 10, "pick message is incomplete")
 return string.format("client ok: %d meshes, %d triangles, %d texts, %d commands sent", Drawn.meshes, Drawn.tris, Drawn.texts, #N.sent)

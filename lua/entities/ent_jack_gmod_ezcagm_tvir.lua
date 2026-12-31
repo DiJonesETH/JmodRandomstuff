@@ -8,10 +8,12 @@ ENT.PrintName = "EZ CAGM TV-IR"
 ENT.Spawnable = true
 ENT.AdminSpawnable = true
 ENT.Kind = "tvir"
+ENT.ShortName = "CAGM-T"
 ENT.FuseRadius = 60
 ENT.SearchCone = 45 -- degrees off the nose
 ENT.TrackCone = 65
 ENT.FlareChance = .2 -- per flare
+ENT.IRCMChance = .06 -- per quarter second, the TV channel helps against jammers
 
 ENT.Flight = {
 	Stall = 420,
@@ -42,7 +44,19 @@ if SERVER then
 	end
 
 	function ENT:OnFlightStart()
-		self.Prey, self.NextSearch, self.LostSince, self.SeenDecoys = nil, 0, nil, {}
+		self.NextSearch, self.NextJam, self.LostSince, self.SeenDecoys = 0, 0, nil, {}
+	end
+
+	-- the operator of the TV-IR terminal points at an entity or at a place
+	function ENT:SetOperatorTarget(ent, pos)
+		self.Prey, self.OperatorPos, self.LostSince = ent, pos, nil
+		self:SetTarget(pos or CAGM.TargetPos(ent))
+		self:SetHasTarget(true)
+	end
+
+	function ENT:ClearOperatorTarget()
+		self.Prey, self.OperatorPos = nil, nil
+		self:SetHasTarget(false)
 	end
 
 	function ENT:FindPrey(pos, look)
@@ -64,7 +78,7 @@ if SERVER then
 					if dot > minDot then
 						local score = Signature(ent, c.kind) * (dot - minDot + .15) * (1.3 - dist / range)
 
-						if (not best or score > bestScore) and CAGM.HasLOS(pos, CAGM.TargetPos(ent)) then
+						if (not best or score > bestScore) and CAGM.HasOptics(pos, CAGM.TargetPos(ent)) then
 							best, bestScore = ent, score
 						end
 					end
@@ -78,12 +92,13 @@ if SERVER then
 	function ENT:Guide(phys, pos, vel, dt)
 		local now, spd = CurTime(), vel:Length()
 		local look = phys:LocalToWorldVector(self.Nose)
+		if self.OperatorPos then return (self.OperatorPos - pos):GetNormalized() end
 		local prey = self.Prey
 
 		if IsValid(prey) then
 			local alive = CAGM.Decoys[prey] or CAGM.Classify(prey)
 			local d = CAGM.TargetPos(prey) - pos
-			local visible = alive and d:GetNormalized():Dot(look) > math.cos(math.rad(self.TrackCone)) and CAGM.HasLOS(pos, CAGM.TargetPos(prey))
+			local visible = alive and d:GetNormalized():Dot(look) > math.cos(math.rad(self.TrackCone)) and CAGM.HasOptics(pos, CAGM.TargetPos(prey))
 
 			if visible then
 				self.LostSince = nil
@@ -102,6 +117,15 @@ if SERVER then
 		end
 
 		if prey and not CAGM.Decoys[prey] then prey = CAGM.RollDecoys(pos, prey, "flare", self.SeenDecoys, self.FlareChance) or prey end
+		if prey and self.NextJam < now then
+			self.NextJam = now + .25
+
+			if CAGM.RollIRCM(prey, self.IRCMChance) then
+				prey = nil
+				self.NextSearch = now + 2
+			end
+		end
+
 		self.Prey = prey
 
 		if not prey then

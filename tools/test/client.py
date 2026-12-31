@@ -12,9 +12,9 @@ lua = LuaRuntime(unpack_returned_tuples=True)
 run = lambda src, name: lua.eval("function(s, n) return assert(loadstring(s, n))() end")(src, "@" + name)
 for f in ("engine.lua", "jmod_stub.lua", "client_stub.lua"):
     run(read(os.path.join(ROOT, "tools/test", f)), f)
-for f in ("sh_core", "sh_lang", "cl_models", "cl_ui_gnss", "cl_ui_radar", "cl_hud"):
+for f in ("sh_core", "sh_lang", "cl_models", "cl_ui_gnss", "cl_ui_radar", "cl_ui_tv", "cl_hud"):
     run(read(os.path.join(ROOT, "lua/jmod_cagm", f + ".lua")), f + ".lua")
-lua.execute('RegisterClass("ent_jack_gmod_ezrocketmotor", {})')
+lua.execute('RegisterClass("ent_jack_gmod_ezrocketmotor", {}) RegisterClass("ent_jack_gmod_ezherocket", {})')
 for f in glob.glob(os.path.join(ROOT, "lua/entities/*.lua")):
     lua.execute("ENT = {}")
     run(read(f), os.path.basename(f))

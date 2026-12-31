@@ -79,23 +79,8 @@ if SERVER then
 		return add
 	end
 
-	-- a mounted launcher has no collisions of its own, so look for a crate held next to it
 	function ENT:Think()
-		if IsValid(self:GetParent()) then
-			for _, ent in ipairs(ents.FindInSphere(self:GetPos(), 40)) do
-				if ent.IsJackyEZresource and ent:IsPlayerHolding() and ent.GetResource then
-					local have = ent:GetResource()
-					local used = self:TryLoadResource(ent.EZsupplies, have)
-
-					if used >= have and used > 0 then
-						ent:Remove()
-					elseif used > 0 then
-						ent:SetEZsupplies(ent.EZsupplies, have - used)
-					end
-				end
-			end
-		end
-
+		self:PollCrates()
 		self:NextThink(CurTime() + .5)
 
 		return true

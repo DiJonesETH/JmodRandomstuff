@@ -20,7 +20,7 @@ end)
 
 local function OpenRadar(ent)
 	local C, CMD = CAGM.Colors, CAGM.CMD
-	local frame = CAGM.MakeFrame(ent, CAGM.L("cagm radar title"), 1000, 700)
+	local frame = CAGM.MakeFrame(ent, CAGM.L(ent.MenuTitle), 1000, 700)
 	Contacts[ent] = {}
 	local side = vgui.Create("DPanel", frame)
 	side:Dock(RIGHT)
@@ -31,7 +31,7 @@ local function OpenRadar(ent)
 	scope:Dock(FILL)
 	scope:DockMargin(4, 6, 0, 4)
 	scope:SetCursor("crosshair")
-	scope.Range = CAGM.CV.RadarRange:GetFloat()
+	scope.Range = ent:GetRange()
 	local selected -- contact index
 
 	local function IsLocked(c)
@@ -56,7 +56,7 @@ local function OpenRadar(ent)
 	end
 
 	function scope:OnMouseWheeled(delta)
-		self.Range = math.Clamp(self.Range * (delta > 0 and .8 or 1.25), 1000, CAGM.CV.RadarRange:GetFloat())
+		self.Range = math.Clamp(self.Range * (delta > 0 and .8 or 1.25), 1000, ent:GetRange())
 
 		return true
 	end
@@ -127,8 +127,8 @@ local function OpenRadar(ent)
 		end
 
 		-- own missiles in flight
-		for _, m in ipairs(ents.FindByClass("ent_jack_gmod_ezcagm_sarh")) do
-			if m:GetRadar() == ent and m:GetState() == 1 then
+		for _, m in ipairs(CAGM.FindModules(ent, ent.LinkClasses, function() return true end)) do
+			if m:GetRadar() == ent and m:IsFlying() then
 				local x, y = self:ToScreen(m:GetPos())
 				draw.SimpleText("M", "CAGM-Menu", x, y, C.amber, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 			end
@@ -193,12 +193,7 @@ local function OpenRadar(ent)
 	launch:Dock(FILL)
 
 	local function Status(m)
-		if m:GetState() == 1 then return CAGM.L("cagm inflight"), C.amber end
-		if m:GetRadar() ~= ent then return CAGM.L("cagm unlinked"), C.dim end
-		if not m:GetMounted() then return CAGM.L("cagm nobomb"), C.amber end
-		if not IsValid(m:GetMotor()) then return CAGM.L("cagm linked") .. ", " .. CAGM.L("cagm nomotor"), C.amber end
-
-		return CAGM.L("cagm ready"), C.green, true
+		return CAGM.StatusText(m, ent)
 	end
 
 	function mods:Paint(w, h)
@@ -211,7 +206,7 @@ local function OpenRadar(ent)
 				local y, sel = (i - 1) * 40, m == self.Sel
 				surface.SetDrawColor(110, 240, 145, sel and 45 or 12)
 				surface.DrawRect(2, y + 2, w - 4, 37)
-				draw.SimpleText("CAGM-S #" .. m:EntIndex(), "CAGM-Menu", 8, y + 5, sel and C.green or C.text)
+				draw.SimpleText(m.ShortName .. " #" .. m:EntIndex(), "CAGM-Menu", 8, y + 5, sel and C.green or C.text)
 				local text, col = Status(m)
 				draw.SimpleText(text, "CAGM-Small", 8, y + 22, col)
 			end
@@ -234,13 +229,13 @@ local function OpenRadar(ent)
 
 		if (self.NextList or 0) < RealTime() then
 			self.NextList = RealTime() + .25
-			mods.Mods = CAGM.FindModules(ent, "ent_jack_gmod_ezcagm_sarh", function(m) return m:GetRadar() == ent end)
+			mods.Mods = CAGM.FindModules(ent, ent.LinkClasses, function(m) return m:GetRadar() == ent end)
 			if not table.HasValue(mods.Mods, mods.Sel) then mods.Sel = mods.Mods[1] end
 		end
 
 		local sel = IsValid(mods.Sel) and mods.Sel
 		local ready = sel and select(3, Status(sel))
-		link:SetEnabled(sel and sel:GetRadar() ~= ent and sel:GetState() ~= 1 or false)
+		link:SetEnabled(sel and sel:GetRadar() ~= ent and not sel:IsFlying() or false)
 		launch:SetEnabled(ready and IsValid(ent:GetLock()) or false)
 		unlock:SetEnabled(IsValid(ent:GetLock()))
 	end

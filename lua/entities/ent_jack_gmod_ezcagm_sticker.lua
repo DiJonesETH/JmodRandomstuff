@@ -122,6 +122,24 @@ if SERVER then
 		end
 	end
 
+	-- mounted equipment has no collisions of its own, so look for a resource crate held next to it
+	function ENT:PollCrates()
+		if not IsValid(self:GetParent()) then return end
+
+		for _, ent in ipairs(ents.FindInSphere(self:GetPos(), 40)) do
+			if ent.IsJackyEZresource and ent.GetResource and ent:IsPlayerHolding() then
+				local have = ent:GetResource()
+				local used = self:TryLoadResource(ent.EZsupplies, have)
+
+				if used >= have and used > 0 then
+					ent:Remove()
+				elseif used > 0 then
+					ent:SetEZsupplies(ent.EZsupplies, have - used)
+				end
+			end
+		end
+	end
+
 	-- parents are not kept by the duplicator
 	function ENT:PreEntityCopy()
 		local parent = self:GetParent()

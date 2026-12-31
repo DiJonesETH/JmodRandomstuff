@@ -396,6 +396,121 @@ Scenario("every item has a workbench recipe", function()
 		by[r.results] = true
 		n = n + 1
 	end
-	for _, c in ipairs({"ezcagm_gnss", "ezcagm_tvir", "ezcagm_sarh", "ezrocketmotor_he", "ezgnssterminal", "ezsarhradar", "ezrwr", "ezcmlauncher"}) do assert(by["ent_jack_gmod_" .. c], c) end
+	for _, c in ipairs({"ezcagm_gnss", "ezcagm_tvir", "ezcagm_sarh", "ezrocketmotor_he", "ezgnssterminal", "ezsarhradar", "ezrwr", "ezcmlauncher", "ezirsmoke", "ezircm", "ezherocket_sarh", "ezherocket_arh", "ezherocket_ir", "ezirterminal", "eztvterminal"}) do assert(by["ent_jack_gmod_" .. c], c) end
 	return true, n .. " recipes"
+end)
+
+local function Terminal(class)
+	local r = ents.Create("ent_jack_gmod_" .. class)
+	r:SetPos(Vector(0, 0, 18)) r:Spawn()
+	if r.TurnOn then r:TurnOn(NULL) end
+	return r
+end
+
+local function Mounted(class, on)
+	local e = ents.Create("ent_jack_gmod_" .. class)
+	e:SetPos(on:GetPos()) e:Spawn() e:SetParent(on)
+	return e
+end
+
+-- cutAfter: seconds after launch at which the terminal is switched off
+local function RocketShot(kind, term, setup, cutAfter)
+	local r = Terminal(term)
+	local t = MakeTarget(Vector(5000, -1500, 2500), Vector(0, 350, 0))
+	if setup then setup(t) end
+	local k = ents.Create("ent_jack_gmod_ezherocket_" .. kind)
+	k:SetPos(Vector(200, 0, 20)) k:SetAngles(EAST) k:Spawn() k._phys.mass = k.Mass
+	k:SetRadar(r)
+	Run(1.2)
+	assert(not k:FireMotor(NULL), "launched without a lock")
+	assert(r:TryLock(t), "no lock")
+	k.Detonate = function(s) if not Boom then Boom = {pos = s:GetPos()} s:Remove() end end
+	assert(k:FireMotor(NULL), "no launch")
+	local best, t0 = 1e9, CurTime()
+	local hit = Run(12, function()
+		if cutAfter and CurTime() - t0 > cutAfter then r:TurnOff() end
+		if IsValid(k) then best = math.min(best, k:GetPos():Distance(CAGM.TargetPos(t))) end
+	end)
+	return hit ~= nil and best < 220, string.format("closest %.0f u", best)
+end
+
+Scenario("HE Rocket SARH hits an airborne vehicle", function() return RocketShot("sarh", "ezsarhradar") end)
+Scenario("HE Rocket ARH hits an airborne vehicle", function() return RocketShot("arh", "ezsarhradar") end)
+Scenario("HE Rocket IR hits an airborne vehicle", function() return RocketShot("ir", "ezirterminal") end)
+Scenario("ARH goes on without the lock, SARH does not", function()
+	local a, am = RocketShot("arh", "ezsarhradar", nil, .5)
+	for _, e in ents.Iterator() do e:Remove() end
+	local s, sm = RocketShot("sarh", "ezsarhradar", nil, .5)
+	return a and not s, "ARH " .. am .. ", SARH " .. sm
+end)
+
+Scenario("IR terminal does not alert the RWR", function()
+	local t = MakeTarget(Vector(5000, 0, 2500), Vector())
+	local rwr, r = Mounted("ezrwr", t), Terminal("ezirterminal")
+	Run(1.2)
+	assert(r:TryLock(t))
+	Run(1)
+	return rwr:GetLevel() == 0, "quiet"
+end)
+
+Scenario("smoke screen: three charges, blocks TV/IR and lets radar through", function()
+	local t = MakeTarget(Vector(5000, 0, 60), Vector())
+	local s = Mounted("ezirsmoke", t)
+	local from = Vector(0, 0, 1500)
+	assert(CAGM.HasOptics(from, CAGM.TargetPos(t)))
+	assert(s:Fire3() == 3 and s:GetCharges() == 0 and s:Fire3() == 0)
+	Run(2.5)
+	local clouds = 0
+	for _ in pairs(CAGM.Smokes) do clouds = clouds + 1 end
+	assert(clouds == 3, clouds .. " clouds")
+	assert(not CAGM.HasOptics(from, CAGM.TargetPos(t)), "seeker still sees the target")
+	assert(CAGM.HasLOS(from, CAGM.TargetPos(t)))
+	assert(s:TryLoadResource(JMod.EZ_RESOURCE_TYPES.CHEMICALS, 100) == 15 and s:GetCharges() == 3, "reload")
+	Run(15)
+	return CAGM.HasOptics(from, CAGM.TargetPos(t)) and next(CAGM.Smokes) == nil, "3 clouds, gone after 14 s, reloaded"
+end)
+
+Scenario("smoke screen makes TV/IR lose the target", function()
+	local t = MakeTarget(Vector(6000, 0, 20), Vector())
+	local s = Mounted("ezirsmoke", t)
+	local b = MakeBomb("ent_jack_gmod_ezbomb", Vector(0, 0, 3500), Vector(1200, 0, 0), EAST)
+	local m = MakeModule("tvir", b)
+	Run(1.5)
+	assert(m.Prey == t, "was not tracking")
+	s:Fire3()
+	Run(2.6)
+	return m.Prey ~= t, "lock is gone"
+end)
+
+Scenario("IRCM breaks IR locks and only those", function()
+	local t = MakeTarget(Vector(5000, 0, 2500), Vector())
+	assert(not CAGM.RollIRCM(t, 1), "jammed without a jammer")
+	local j, n = Mounted("ezircm", t), 0
+	for _ = 1, 4000 do if CAGM.RollIRCM(t, .16) then n = n + 1 end end
+	j:OnUsed(NULL)
+	assert(not CAGM.RollIRCM(t, 1), "works while switched off")
+	assert(baseclass.Get("ent_jack_gmod_ezherocket_sarh").IRCMChance == 0)
+	return math.abs(n / 4000 - .16) < .03, string.format("%.2f per roll", n / 4000)
+end)
+
+Scenario("TV operator changes the target in flight", function()
+	local a = MakeTarget(Vector(7000, 0, 20), Vector())
+	local b2 = MakeTarget(Vector(6500, 1800, 20), Vector())
+	local b = MakeBomb("ent_jack_gmod_ezbomb", Vector(0, 0, 3500), Vector(1200, 0, 0), EAST)
+	local m = MakeModule("tvir", b)
+	Run(1)
+	local from = m:GetSeekerPos()
+	local ent = CAGM.PickTarget(m, from, (CAGM.TargetPos(b2) - from):GetNormalized())
+	assert(ent == b2, "click missed the vehicle")
+	m:SetOperatorTarget(ent)
+	Run(.5)
+	assert(m.Prey == b2)
+	-- then a place on the ground
+	local want = Vector(5500, -900, 0)
+	from = m:GetSeekerPos()
+	local none, pos = CAGM.PickTarget(m, from, (want - from):GetNormalized())
+	assert(not none and pos:Distance(want) < 5)
+	m:SetOperatorTarget(nil, pos)
+	local hit = Run(30)
+	return hit and hit.pos:Distance(want) < 150, string.format("vehicle picked, then ground point hit with %.0f u", hit and hit.pos:Distance(want) or -1)
 end)

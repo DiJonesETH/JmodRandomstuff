@@ -9,6 +9,8 @@ CAGM.CV = {
 	AirborneHeight = CreateConVar("jmod_cagm_air_height", "150", Flags, "Clearance below an entity needed to count as airborne, in units.", 16, 5000)
 }
 
+CAGM.CV.IRRange = CreateConVar("jmod_cagm_ir_range", "12000", Flags, "Detection range of the EZ IR Terminal, in units.", 1000, 60000)
+
 -- commands sent from terminal menus to the server
 CAGM.CMD = {
 	SET_TARGET = 1,
@@ -19,11 +21,17 @@ CAGM.CMD = {
 	LINK = 6,
 	LAUNCH = 7,
 	POWER = 8,
-	VIEWING = 9
+	VIEWING = 9,
+	TV_PICK = 10,
+	TV_AUTO = 11,
+	TV_WATCH = 12
 }
 
 CAGM.LINK_RANGE = 200 -- how close a module has to be to a terminal
 CAGM.USE_RANGE = 250 -- how close a player has to be to a terminal
+
+-- smoke mortars: offset along the block, fan angle
+CAGM.SmokeTubes = {{-7, -26}, {0, 0}, {7, 26}}
 
 -- RWR threat levels
 CAGM.THREAT_NONE, CAGM.THREAT_SEARCH, CAGM.THREAT_LOCK, CAGM.THREAT_LAUNCH = 0, 1, 2, 3
@@ -182,6 +190,86 @@ local function Recipes()
 			},
 			category = "Machines",
 			description = "Chaff and flare dispenser. Stick it to a vehicle. Reload flares with chemicals and chaff with aluminum."
+		},
+		["EZ IR Smoke Screen"] = {
+			results = "ent_jack_gmod_ezirsmoke",
+			craftingReqs = {
+				[R.BASICPARTS] = 20,
+				[R.STEEL] = 20,
+				[R.CHEMICALS] = 15,
+				[R.PROPELLANT] = 5
+			},
+			category = "Machines",
+			description = "Three smoke mortars for a vehicle. One use fires all three and hides it from TV and IR seekers. Reload with chemicals."
+		},
+		["EZ IRCM"] = {
+			results = "ent_jack_gmod_ezircm",
+			craftingReqs = {
+				[R.BASICPARTS] = 30,
+				[R.PRECISIONPARTS] = 20,
+				[R.ADVANCEDPARTS] = 1,
+				[R.GLASS] = 10
+			},
+			category = "Machines",
+			description = "Infrared jammer. Stick it to a vehicle: it passively breaks the lock of IR seekers."
+		},
+		["EZ HE Rocket SARH"] = {
+			results = "ent_jack_gmod_ezherocket_sarh",
+			craftingReqs = {
+				[R.BASICPARTS] = 50,
+				[R.EXPLOSIVES] = 50,
+				[R.PROPELLANT] = 100,
+				[R.PRECISIONPARTS] = 20,
+				[R.ADVANCEDPARTS] = 1
+			},
+			category = "Explosives",
+			description = "Flies at the airborne vehicle locked by the linked EZ SARH Radar. Needs the lock until impact."
+		},
+		["EZ HE Rocket ARH"] = {
+			results = "ent_jack_gmod_ezherocket_arh",
+			craftingReqs = {
+				[R.BASICPARTS] = 50,
+				[R.EXPLOSIVES] = 50,
+				[R.PROPELLANT] = 100,
+				[R.PRECISIONPARTS] = 20,
+				[R.ADVANCEDPARTS] = 2
+			},
+			category = "Explosives",
+			description = "Like the SARH rocket, and keeps chasing after the radar lock is lost."
+		},
+		["EZ HE Rocket IR"] = {
+			results = "ent_jack_gmod_ezherocket_ir",
+			craftingReqs = {
+				[R.BASICPARTS] = 50,
+				[R.EXPLOSIVES] = 50,
+				[R.PROPELLANT] = 100,
+				[R.PRECISIONPARTS] = 20,
+				[R.GLASS] = 10
+			},
+			category = "Explosives",
+			description = "Flies at the airborne vehicle locked by the linked EZ IR Terminal. Can be fooled by flares and IRCM."
+		},
+		["EZ IR Terminal"] = {
+			results = "ent_jack_gmod_ezirterminal",
+			craftingReqs = {
+				[R.BASICPARTS] = 100,
+				[R.PRECISIONPARTS] = 50,
+				[R.ADVANCEDPARTS] = 2,
+				[R.GLASS] = 30
+			},
+			category = "Machines",
+			description = "Passive sensor that finds flying targets without alerting their RWR. Locks them for EZ HE Rocket IR."
+		},
+		["EZ TV-IR Terminal"] = {
+			results = "ent_jack_gmod_eztvterminal",
+			craftingReqs = {
+				[R.BASICPARTS] = 100,
+				[R.PRECISIONPARTS] = 40,
+				[R.GLASS] = 30,
+				[R.COPPER] = 20
+			},
+			category = "Machines",
+			description = "Shows live video from a linked EZ CAGM TV-IR and lets you change its target in flight."
 		}
 	}
 end
@@ -203,3 +291,14 @@ end
 hook.Add("JMod_PostLuaConfigLoad", "CAGM_Recipes", AddRecipes)
 CAGM.AddRecipes = AddRecipes
 if SERVER and JMod.Config then AddRecipes(JMod.Config) end -- lua autorefresh
+
+-- buttons in JMod's inventory menu, the commands themselves live in sv_targets.lua
+hook.Add("Initialize", "CAGM_Commands", function()
+	if not JMod.EZ_CONCOMMANDS then return end
+	local known = {}
+	for _, c in ipairs(JMod.EZ_CONCOMMANDS) do known[c.name] = true end
+
+	for _, c in ipairs({{"flare", "Fires your chaff/flare launchers."}, {"smoke", "Fires your IR smoke screens."}}) do
+		if not known[c[1]] then table.insert(JMod.EZ_CONCOMMANDS, {name = c[1], func = function() end, helpTxt = c[2]}) end
+	end
+end)

@@ -1,7 +1,7 @@
 local CAGM = JMod.CAGM
 local CMD = CAGM.CMD
 
-for _, n in ipairs({"CAGM_Map", "CAGM_Radar", "CAGM_Contacts", "CAGM_Cmd", "CAGM_Result"}) do util.AddNetworkString(n) end
+for _, n in ipairs({"CAGM_Map", "CAGM_Radar", "CAGM_TV", "CAGM_Contacts", "CAGM_Cmd", "CAGM_Result"}) do util.AddNetworkString(n) end
 
 local function WritePos(v)
 	net.WriteFloat(v.x)
@@ -77,7 +77,7 @@ end
 
 -- is this a module next to the terminal that the player may configure
 local function ModuleOK(mod, term, ply, class, anywhere)
-	if not IsValid(mod) or mod:GetClass() ~= class then return false end
+	if not IsValid(mod) or not (istable(class) and class[mod:GetClass()] or mod:GetClass() == class) then return false end
 	if not JMod.ShouldAllowControl(mod, ply, true) then return false end
 
 	return anywhere or mod:GetPos():DistToSqr(term:GetPos()) <= CAGM.LINK_RANGE ^ 2
@@ -110,14 +110,14 @@ local RadarCommands = {
 		return true
 	end,
 	[CMD.LINK] = function(ply, ent, mod)
-		if not ModuleOK(mod, ent, ply, "ent_jack_gmod_ezcagm_sarh") or mod.InFlight then return false end
+		if not ModuleOK(mod, ent, ply, ent.LinkClasses) or mod:IsFlying() then return false end
 		mod:SetRadar(ent)
 		mod:EmitSound("snds_jack_gmod/tone_good.ogg", 65, 110)
 
 		return true
 	end,
 	[CMD.LAUNCH] = function(ply, ent, mod)
-		if not ModuleOK(mod, ent, ply, "ent_jack_gmod_ezcagm_sarh", true) or mod:GetRadar() ~= ent then return false end
+		if not ModuleOK(mod, ent, ply, ent.LinkClasses, true) or mod:GetRadar() ~= ent then return false end
 		if not IsValid(ent:GetIlluminated()) then return false end
 
 		return mod:FireMotor(ply)
@@ -129,16 +129,88 @@ local RadarCommands = {
 	end
 }
 
+---------------------------------------------------------------- TV-IR terminal
+function CAGM.OpenTV(ent, ply)
+	net.Start("CAGM_TV")
+	net.WriteEntity(ent)
+	net.Send(ply)
+end
+
+-- what the operator clicked on: something trackable close to the line, otherwise the place behind it
+function CAGM.PickTarget(mod, from, dir)
+	local best, bestDot = nil, math.cos(math.rad(2.5))
+
+	for _, c in ipairs(CAGM.GetCandidates()) do
+		local ent = c.ent
+
+		if IsValid(ent) and not mod:IsOwnStuff(ent) then
+			local tpos = CAGM.TargetPos(ent)
+			local dot = (tpos - from):GetNormalized():Dot(dir)
+			if dot > bestDot and CAGM.HasOptics(from, tpos) then best, bestDot = ent, dot end
+		end
+	end
+
+	if best then return best end
+	local tr = util.TraceLine({start = from, endpos = from + dir * 40000, mask = MASK_SOLID_BRUSHONLY})
+	if tr.Hit and not tr.HitSky then return nil, tr.HitPos end
+end
+
+local TVCommands = {
+	[CMD.LINK] = RadarCommands[CMD.LINK],
+	[CMD.LAUNCH] = function(ply, ent, mod) return ModuleOK(mod, ent, ply, ent.LinkClasses, true) and mod:GetRadar() == ent and mod:FireMotor(ply) end,
+	[CMD.TV_AUTO] = function(ply, ent, mod)
+		if not ModuleOK(mod, ent, ply, ent.LinkClasses, true) or mod:GetRadar() ~= ent then return false end
+		mod:ClearOperatorTarget()
+
+		return true
+	end,
+	[CMD.TV_PICK] = function(ply, ent, mod)
+		local from, dir = ReadPos(), ReadPos()
+		if not ModuleOK(mod, ent, ply, ent.LinkClasses, true) or mod:GetRadar() ~= ent then return false end
+		-- the client is a little behind, so its camera position is used if it is plausible
+		if not (from:DistToSqr(mod:GetPos()) < 3000 ^ 2) then return false end
+		if not (dir:LengthSqr() > .5 and dir:LengthSqr() < 2) then return false end
+		local target, pos = CAGM.PickTarget(mod, from, dir:GetNormalized())
+		if not (target or pos) then return false end
+		mod:SetOperatorTarget(target, pos)
+
+		return true
+	end
+}
+
+-- the operator has to receive what the camera sees
+hook.Add("SetupPlayerVisibility", "CAGM_TV", function(ply)
+	local mod = ply.CAGM_Watch
+	if IsValid(mod) and (ply.CAGM_WatchUntil or 0) > CurTime() then AddOriginToPVS(mod:GetSeekerPos()) end
+end)
+
+local Terminals = {
+	ent_jack_gmod_ezgnssterminal = MapCommands,
+	ent_jack_gmod_ezsarhradar = RadarCommands,
+	ent_jack_gmod_ezirterminal = RadarCommands,
+	ent_jack_gmod_eztvterminal = TVCommands
+}
+
 net.Receive("CAGM_Cmd", function(_, ply)
 	local ent, cmd = net.ReadEntity(), net.ReadUInt(4)
 	if not (IsValid(ply) and ply:Alive() and IsValid(ent)) then return end
-	local class = ent:GetClass()
-	local commands = class == "ent_jack_gmod_ezgnssterminal" and MapCommands or class == "ent_jack_gmod_ezsarhradar" and RadarCommands
+	local commands = Terminals[ent:GetClass()]
 	if not commands or ent:GetState() < 0 then return end
 	if ent:GetPos():DistToSqr(ply:GetPos()) > CAGM.USE_RANGE ^ 2 then return end
 
 	if cmd == CMD.VIEWING then
 		if ent.Viewers then ent.Viewers[ply] = CurTime() + 3 end
+
+		return
+	end
+
+	if cmd == CMD.TV_WATCH then
+		local mod = net.ReadEntity()
+
+		if commands == TVCommands and ent:GetElectricity() > 0 and ModuleOK(mod, ent, ply, ent.LinkClasses, true) and mod:GetRadar() == ent then
+			ply.CAGM_Watch, ply.CAGM_WatchUntil = mod, CurTime() + 1.5
+			ent:ConsumeElectricity(.1)
+		end
 
 		return
 	end
@@ -151,7 +223,7 @@ net.Receive("CAGM_Cmd", function(_, ply)
 
 	if cmd == CMD.SET_TARGET then
 		arg = ReadPos()
-	elseif cmd == CMD.UPLOAD or cmd == CMD.LOCK or cmd == CMD.LINK or cmd == CMD.LAUNCH then
+	elseif cmd == CMD.UPLOAD or cmd == CMD.LOCK or cmd == CMD.LINK or cmd == CMD.LAUNCH or cmd == CMD.TV_AUTO or cmd == CMD.TV_PICK then
 		arg = net.ReadEntity()
 	end
 
