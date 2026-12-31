@@ -212,7 +212,9 @@ elseif CLIENT then
 		local on, lock = self:GetState() == STATE_ON, self:GetLock()
 		self.HeadYaw, self.HeadPitch = self.HeadYaw or 0, self.HeadPitch or 0
 
-		if on and IsValid(lock) then
+		if on and (self.ViewUntil or 0) > CurTime() then
+			self.HeadYaw, self.HeadPitch = self.ViewYaw, self.ViewPitch
+		elseif on and IsValid(lock) then
 			local rel = self:WorldToLocal(lock:WorldSpaceCenter()) - self:WorldToLocal(self:GetAntennaPos())
 			local ang = rel:Angle()
 			self.HeadYaw = math.ApproachAngle(self.HeadYaw, ang.y, FrameTime() * 360)

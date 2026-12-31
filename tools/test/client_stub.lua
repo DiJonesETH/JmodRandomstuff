@@ -42,6 +42,8 @@ math.ApproachAngle = math.Approach
 function math.NormalizeAngle(a) return (a + 180) % 360 - 180 end
 function LerpAngle(f, a, b) return Angle(a.p + (b.p - a.p) * f, a.y + (b.y - a.y) * f, 0) end
 getmetatable(Angle()).Normalize = function() end
+input = {IsKeyDown = function() return false end}
+KEY_A, KEY_D, KEY_S, KEY_W = 1, 2, 3, 4
 function Entity() return NULL end
 
 -- affine matrix

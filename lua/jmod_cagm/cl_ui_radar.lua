@@ -139,10 +139,18 @@ local function OpenRadar(ent)
 		surface.DrawOutlinedRect(0, 0, w, h)
 	end
 
+	if ent.CameraView then CAGM.SetupIRView(ent, scope, function() return Contacts[ent] or {} end, Lock, IsLocked) end
 	-------------------------------------------------------- side panel
 	local power = CAGM.MakeButton(side, function() return CAGM.L(IsValid(ent) and ent:GetState() == 1 and "cagm power off" or "cagm power on") end, C.amber, function() CAGM.SendCmd(ent, CMD.POWER) end)
 	power:Dock(TOP)
 	power:SetTall(30)
+
+	if ent.CameraView then
+		local thermal = CAGM.MakeButton(side, CAGM.L("cagm thermal"), C.green, CAGM.ToggleIRThermal)
+		thermal:Dock(TOP)
+		thermal:DockMargin(0, 5, 0, 0)
+		thermal:SetTall(26)
+	end
 	CAGM.MakeHeader(side, function() return CAGM.L("cagm contacts") .. "  " .. #(Contacts[ent] or {}) end)
 	local list = vgui.Create("DPanel", side)
 	list:Dock(TOP)

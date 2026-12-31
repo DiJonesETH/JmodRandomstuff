@@ -9,6 +9,7 @@ ENT.Information = "Passive IR search and track"
 ENT.Spawnable = true
 ENT.AdminSpawnable = true
 ENT.Emits = false
+ENT.CameraView = true -- thermal camera instead of the scope
 ENT.HintKey = "cagm hint irterm"
 ENT.MenuTitle = "cagm ir title"
 ENT.MeshBody, ENT.MeshHead = "ir_terminal", "ir_head"

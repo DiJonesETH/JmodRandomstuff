@@ -23,6 +23,7 @@ end
 	      TurnRate  deg/s at and above stall speed
 	      Lift      share of gravity across the flight path that is held by the wings
 	      Drag      1/unit, deceleration = Drag * speed^2
+	      Glide     lift to drag ratio: units flown forward per unit of height lost. nil = lift is free
 	      TurnDrag  share of speed lost per radian turned
 	maxSpeed: nil or the speed at which the airframe refuses to go faster
 	boosting: motor burns, thrust vectoring steers even at low speed ]]
@@ -36,6 +37,8 @@ function CAGM.StepVelocity(vel, aimDir, dt, spec, gravity, boosting, maxSpeed)
 	local loss = spec.Drag * spd * spd * dt + spec.TurnDrag * turned * spd
 	if maxSpeed and spd > maxSpeed then loss = math.max(loss, (spd - maxSpeed) * math.min(dt * 12, 1)) end
 	local across = gravity - dir * gravity:Dot(dir)
+	-- lift is paid for with speed, so without a motor the only way to keep flying is down
+	if spec.Glide then loss = loss + across:Length() * spec.Lift * authority / spec.Glide * dt end
 
 	return dir * math.max(spd - loss, 0) - across * (spec.Lift * authority * dt)
 end

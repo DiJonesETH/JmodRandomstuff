@@ -81,7 +81,13 @@ assert(#N.sent > gnssSent)
 N.queue = {made.ezirterminal} made.ezirterminal:SetElectricity(50)
 made.ezherocket_ir:SetRadar(made.ezirterminal)
 N.handlers.CAGM_Radar()
+made.ezirterminal:SetState(1)
+hook._h.PreRender.CAGM_IR()
+assert(Drawn.tv and CAGM.IRCam.pos, "no picture from the IR camera")
+N.queue = {made.ezirterminal, 1, 5, "Plane", false, CAGM.IRCam.pos.x + 900, CAGM.IRCam.pos.y, CAGM.IRCam.pos.z, 10}
+N.handlers.CAGM_Contacts()
 Poke()
+made.ezirterminal:Draw()
 for _, k in ipairs({"sarh", "arh", "ir"}) do made["ezherocket_" .. k]:SetState(2) made["ezherocket_" .. k]:Draw() end
 made.ezircm:SetActive(true) made.ezircm:SetParent(made.ezcagm_tvir) made.ezircm:Draw()
 made.ezcagm_smoke:SetCloud(true) made.ezcagm_smoke:Think()

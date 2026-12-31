@@ -20,6 +20,7 @@ ENT.Flight = {
 	TurnRate = 75,
 	Lift = .95,
 	Drag = 4e-5,
+	Glide = 7,
 	TurnDrag = .1,
 	BodyRate = 260
 }

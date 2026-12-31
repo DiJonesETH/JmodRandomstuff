@@ -23,6 +23,7 @@ local Text = {
 	["cagm hint tvterm"] = {"E: screen. Link a CAGM TV-IR nearby, then click on the picture to change its target.", "E: экран. Привяжите CAGM TV-IR рядом, затем щёлкните по картинке, чтобы сменить цель."},
 	-- menus
 	["cagm ir title"] = {"IR SEARCH AND TRACK", "ТЕРМИНАЛ IR"},
+	["cagm irhelp"] = {"RMB drag or WASD: turn   wheel: zoom   LMB on a frame: lock", "ПКМ или WASD: поворот   колесо: зум   ЛКМ по рамке: захват"},
 	["cagm tv title"] = {"TV/IR WEAPON CONTROL", "ТЕРМИНАЛ TV/IR"},
 	["cagm tvhelp"] = {"LMB: set target   RMB drag: look around   wheel: zoom", "ЛКМ: указать цель   ПКМ: осмотреться   колесо: масштаб"},
 	["cagm novideo"] = {"NO VIDEO: link a CAGM TV-IR", "НЕТ ВИДЕО: привяжите CAGM TV-IR"},

@@ -532,3 +532,24 @@ Scenario("rocket launched through JMod's own command", function()
 	end
 	return true, "flies, finds the radar by itself"
 end)
+
+Scenario("gliding costs height", function()
+	-- the target is far out of reach, the module has to come down on the way
+	local out = {}
+	for _, h in ipairs({2000, 4000, 8000}) do
+		for _, k in ipairs({"gnss", "tvir"}) do
+			local b = MakeBomb("ent_jack_gmod_ezbomb", Vector(0, 0, h), Vector(1000, 0, 0), EAST)
+			local m = MakeModule(k, b)
+			if k == "gnss" then m:Upload(Vector(200000, 0, 0)) end
+			local t0, top = CurTime(), h
+			while IsValid(b) and b:GetPos().z > 5 and CurTime() - t0 < 400 do StepWorld() if IsValid(b) then top = math.max(top, b:GetPos().z) end Boom = nil end
+			local time, x = CurTime() - t0, IsValid(b) and b:GetPos().x or 0
+			assert(time < 120, k .. " hangs in the air")
+			assert(top < h + 700, k .. " climbed to " .. top)
+			assert(x / (h + 1000 * 1000 / 1200) < 7.5, "glides too well: " .. x)
+			out[#out + 1] = string.format("%s %d: %d u in %d s", k, h, x, time)
+			if IsValid(b) then b:Remove() end
+		end
+	end
+	return true, table.concat(out, "; ")
+end)

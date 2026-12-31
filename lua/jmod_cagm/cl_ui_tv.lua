@@ -5,17 +5,24 @@ local RT, Mat, GrayMat
 local Cam = {} -- term, mod, fov, yaw, pitch, thermal; pos/right/up/forward/tan of the last picture
 local Capturing = false
 
-local function Setup()
-	if RT then return end
-	RT = GetRenderTargetEx("cagm_tv_rt", SIZE, SIZE, RT_SIZE_LITERAL or 8, MATERIAL_RT_DEPTH_SEPARATE, bit.bor(4, 8), 0, IMAGE_FORMAT_RGBA8888)
-	Mat = CreateMaterial("cagm_tv_mat", "UnlitGeneric", {["$basetexture"] = RT:GetName(), ["$ignorez"] = 1})
-	Mat:SetTexture("$basetexture", RT)
-	GrayMat = CreateMaterial("cagm_tv_gray", "g_colourmodify", {
-		["$fbtexture"] = RT:GetName(), ["$ignorez"] = 1, ["$pp_colour_addr"] = 0, ["$pp_colour_addg"] = 0, ["$pp_colour_addb"] = 0,
+-- color and black-and-white material for a render target
+function CAGM.PictureMaterials(name, rt)
+	local color = CreateMaterial(name .. "_mat", "UnlitGeneric", {["$basetexture"] = rt:GetName(), ["$ignorez"] = 1})
+	color:SetTexture("$basetexture", rt)
+	local gray = CreateMaterial(name .. "_gray", "g_colourmodify", {
+		["$fbtexture"] = rt:GetName(), ["$ignorez"] = 1, ["$pp_colour_addr"] = 0, ["$pp_colour_addg"] = 0, ["$pp_colour_addb"] = 0,
 		["$pp_colour_brightness"] = -.05, ["$pp_colour_contrast"] = 1, ["$pp_colour_colour"] = 0,
 		["$pp_colour_mulr"] = 0, ["$pp_colour_mulg"] = 0, ["$pp_colour_mulb"] = 0
 	})
-	GrayMat:SetTexture("$fbtexture", RT)
+	gray:SetTexture("$fbtexture", rt)
+
+	return color, gray
+end
+
+local function Setup()
+	if RT then return end
+	RT = GetRenderTargetEx("cagm_tv_rt", SIZE, SIZE, RT_SIZE_LITERAL or 8, MATERIAL_RT_DEPTH_SEPARATE, bit.bor(4, 8), 0, IMAGE_FORMAT_RGBA8888)
+	Mat, GrayMat = CAGM.PictureMaterials("cagm_tv", RT)
 end
 
 local function Active()
@@ -61,8 +68,8 @@ local function IsHot(ent)
 	return ent:IsPlayer() or ent:IsNPC() or ent:IsNextBot() or ent:IsVehicle() or ent.LVS or ent.IsGlideVehicle or ent.isWacAircraft or ent.IsSimfphyscar
 end
 
-hook.Add("PostDrawOpaqueRenderables", "CAGM_TV", function(depth, sky)
-	if not Capturing or sky or not Cam.thermal then return end
+-- warm things glow white
+function CAGM.DrawHotEntities()
 	render.SuppressEngineLighting(true)
 	render.MaterialOverride(White)
 
@@ -72,6 +79,10 @@ hook.Add("PostDrawOpaqueRenderables", "CAGM_TV", function(depth, sky)
 
 	render.MaterialOverride()
 	render.SuppressEngineLighting(false)
+end
+
+hook.Add("PostDrawOpaqueRenderables", "CAGM_TV", function(_, sky)
+	if Capturing and not sky and Cam.thermal then CAGM.DrawHotEntities() end
 end)
 
 function CAGM.DrawTVPicture(term, x, y, w, h)
