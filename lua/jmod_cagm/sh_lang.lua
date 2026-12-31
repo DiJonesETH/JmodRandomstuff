@@ -48,6 +48,8 @@ local Text = {
 	["cagm uploaded"] = {"loaded", "загружен"},
 	["cagm empty"] = {"empty", "пусто"},
 	["cagm maphelp"] = {"LMB: select point   RMB drag: pan   wheel: zoom", "ЛКМ: выбрать точку   ПКМ: двигать   колесо: масштаб"},
+	["cagm m"] = {"m", "м"},
+	["cagm kmh"] = {"km/h", "км/ч"},
 	["cagm notarget"] = {"NO TARGET", "НЕТ ЦЕЛИ"},
 	["cagm radar title"] = {"SARH FIRE CONTROL RADAR", "РАДАР ПОДСВЕТА SARH"},
 	["cagm contacts"] = {"AIR CONTACTS", "ВОЗДУШНЫЕ ЦЕЛИ"},
@@ -113,5 +115,13 @@ hook.Add("Initialize", "CAGM_Lang", Register) -- in case JMod was loaded after u
 if CLIENT then
 	function CAGM.L(key)
 		return JMod.Lang and JMod.Lang(key) or Text[key] and Text[key][1] or key
+	end
+
+	function CAGM.DistText(units)
+		return math.Round(CAGM.Meters(units)) .. " " .. CAGM.L("cagm m")
+	end
+
+	function CAGM.SpeedText(unitsPerSecond)
+		return math.Round(CAGM.Kmh(unitsPerSecond)) .. " " .. CAGM.L("cagm kmh")
 	end
 end

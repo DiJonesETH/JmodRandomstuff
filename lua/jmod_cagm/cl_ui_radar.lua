@@ -93,7 +93,7 @@ local function OpenRadar(ent)
 
 		for i = 1, 4 do
 			surface.DrawCircle(cx, cy, r * i / 4, 80, 180, 105, i == 4 and 200 or 80)
-			draw.SimpleText(math.Round(self.Range * i / 4), "CAGM-Small", cx + 4, cy - r * i / 4 + 2, Color(110, 180, 125, 160))
+			draw.SimpleText(CAGM.DistText(self.Range * i / 4), "CAGM-Small", cx + 4, cy - r * i / 4 + 2, Color(110, 180, 125, 160))
 		end
 
 		surface.SetDrawColor(80, 180, 105, 60)
@@ -132,7 +132,7 @@ local function OpenRadar(ent)
 				end
 
 				draw.SimpleText(c.name, "CAGM-Small", x + 14, y - 12, col)
-				draw.SimpleText(string.format("H %d", c.pos.z - ent:GetPos().z), "CAGM-Small", x + 14, y + 1, C.dim)
+				draw.SimpleText("H " .. CAGM.DistText(c.pos.z - ent:GetPos().z), "CAGM-Small", x + 14, y + 1, C.dim)
 			end
 		end
 
@@ -180,7 +180,7 @@ local function OpenRadar(ent)
 			surface.SetDrawColor(col.r, col.g, col.b, (locked or selected == c.index) and 45 or 12)
 			surface.DrawRect(2, y + 2, w - 4, 33)
 			draw.SimpleText(c.name, "CAGM-Menu", 8, y + 3, col)
-			draw.SimpleText(string.format("%d u   H %d   V %d", c.pos:Distance(ent:GetPos()), c.pos.z - ent:GetPos().z, c.speed), "CAGM-Small", 8, y + 19, C.dim)
+			draw.SimpleText(string.format("%s   H %s   V %s", CAGM.DistText(c.pos:Distance(ent:GetPos())), CAGM.DistText(c.pos.z - ent:GetPos().z), CAGM.SpeedText(c.speed)), "CAGM-Small", 8, y + 19, C.dim)
 		end
 	end
 

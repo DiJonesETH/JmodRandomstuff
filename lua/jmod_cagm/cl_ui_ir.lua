@@ -156,7 +156,7 @@ function CAGM.SetupIRView(ent, pic, getContacts, lock, isLocked)
 
 			if x and x > 0 and y > 0 and x < s and y < s then
 				surface.DrawOutlinedRect(ox + x - 16, oy + y - 16, 32, 32)
-				draw.SimpleTextOutlined(string.format("%s  %d u", c.name, d:Length()), "CAGM-Small", ox + x + 20, oy + y - 8, col, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP, 1, color_black)
+				draw.SimpleTextOutlined(c.name .. "  " .. CAGM.DistText(d:Length()), "CAGM-Small", ox + x + 20, oy + y - 8, col, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP, 1, color_black)
 			end
 		end
 

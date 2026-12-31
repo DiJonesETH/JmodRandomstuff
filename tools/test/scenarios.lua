@@ -770,3 +770,20 @@ Scenario("TV seeker follows a picked entity before and after the drop", function
 	end
 	return true, table.concat(out, ", ")
 end)
+
+Scenario("terminal ranges and metric units", function()
+	assert(math.abs(CAGM.Meters(262.467) - 5) < .01 and math.abs(CAGM.Kmh(CAGM.UNITS_PER_METER * 10) - 36) < .01)
+	World.sky = 90000
+	local out = {}
+	for class, range in pairs({ezirterminal = 629, ezsarhradar = 1181}) do
+		local r = Terminal(class)
+		assert(math.abs(CAGM.Meters(r:GetRange()) - range) < 1, class .. ": " .. CAGM.Meters(r:GetRange()))
+		local near = MakeTarget(Vector((range - 10) * CAGM.UNITS_PER_METER, 0, 2500), Vector())
+		local far = MakeTarget(Vector((range + 10) * CAGM.UNITS_PER_METER, 0, 2500), Vector())
+		Run(1.2)
+		assert(r:TryLock(near) and not r:TryLock(far), class .. ": wrong range")
+		near:Remove() far:Remove() r:Remove()
+		out[#out + 1] = class .. " " .. range .. " m"
+	end
+	return true, table.concat(out, ", ")
+end)

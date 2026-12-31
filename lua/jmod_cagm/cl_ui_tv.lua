@@ -239,10 +239,10 @@ local function OpenTV(ent)
 					surface.DrawOutlinedRect(ox + x - 18, oy + y - 18, 36, 36)
 				end
 
-				draw.SimpleTextOutlined(CAGM.L("cagm tracking") .. string.format("  %d u", TargetPos(mod):Distance(Cam.pos)), "CAGM-Menu", ox + 12, oy + 10, C.red, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP, 1, color_black)
+				draw.SimpleTextOutlined(CAGM.L("cagm tracking") .. "  " .. CAGM.DistText(TargetPos(mod):Distance(Cam.pos)), "CAGM-Menu", ox + 12, oy + 10, C.red, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP, 1, color_black)
 			end
 
-			draw.SimpleTextOutlined(string.format("%d u/s   H %d   FOV %d", mod:GetVelocity():Length(), Cam.pos.z, Cam.fov), "CAGM-Menu", ox + s - 12, oy + 10, C.text, TEXT_ALIGN_RIGHT, TEXT_ALIGN_TOP, 1, color_black)
+			draw.SimpleTextOutlined(string.format("%s   H %s   FOV %d", CAGM.SpeedText(mod:GetVelocity():Length()), CAGM.DistText(Cam.pos.z), Cam.fov), "CAGM-Menu", ox + s - 12, oy + 10, C.text, TEXT_ALIGN_RIGHT, TEXT_ALIGN_TOP, 1, color_black)
 		else
 			draw.SimpleText(CAGM.L("cagm novideo"), "CAGM-Text", w / 2, h / 2, C.amber, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 		end

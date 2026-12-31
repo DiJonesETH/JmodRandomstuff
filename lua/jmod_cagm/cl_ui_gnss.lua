@@ -299,7 +299,7 @@ local function OpenMap(ent, mins, maxs)
 			surface.DrawLine(sx, sy + 4, sx, sy + 16)
 			surface.DrawCircle(sx, sy, 10, 250, 75, 55, 255)
 			local dist = math.sqrt((t.x - tp.x) ^ 2 + (t.y - tp.y) ^ 2)
-			draw.SimpleTextOutlined(string.format("%d u", dist), "CAGM-Small", sx + 14, sy + 14, C.red, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP, 1, color_black)
+			draw.SimpleTextOutlined(CAGM.DistText(dist), "CAGM-Small", sx + 14, sy + 14, C.red, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP, 1, color_black)
 		end
 
 		if self:IsHovered() then

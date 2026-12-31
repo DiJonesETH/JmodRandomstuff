@@ -3,16 +3,27 @@ local CAGM = JMod.CAGM
 ---------------------------------------------------------------- settings
 local Flags = bit.bor(FCVAR_ARCHIVE, FCVAR_REPLICATED, FCVAR_NOTIFY)
 CAGM.CV = {
-	RadarRange = CreateConVar("jmod_cagm_radar_range", "20000", Flags, "Detection range of the EZ SARH radar, in units.", 1000, 60000),
+	RadarRange = CreateConVar("jmod_cagm_radar_range", "62000", Flags, "Detection range of the EZ SARH radar, in units (52.5 units = 1 m).", 1000, 100000),
 	SeekerRange = CreateConVar("jmod_cagm_tvir_range", "9000", Flags, "Acquisition range of the TV/IR seeker, in units.", 1000, 60000),
 	TargetPlayers = CreateConVar("jmod_cagm_target_players", "1", Flags, "May CAGM seekers and the radar track players on foot?", 0, 1),
 	AirborneHeight = CreateConVar("jmod_cagm_air_height", "150", Flags, "Clearance below an entity needed to count as airborne, in units.", 16, 5000)
 }
 
-CAGM.CV.IRRange = CreateConVar("jmod_cagm_ir_range", "12000", Flags, "Detection range of the EZ IR Terminal, in units.", 1000, 60000)
+CAGM.CV.IRRange = CreateConVar("jmod_cagm_ir_range", "33000", Flags, "Detection range of the EZ IR Terminal, in units (52.5 units = 1 m).", 1000, 100000)
 
 -- the engine itself stops everything at 4000 units/s
 CAGM.CV.RamjetSpeed = CreateConVar("jmod_cagm_ramjet_speed", "2200", Flags, "Speed the EZ Ramjet Engine holds, in units per second.", 500, 3900)
+
+-- everything is calculated in units of the engine, screens show meters and km/h
+CAGM.UNITS_PER_METER = 52.4934 -- 1 unit = 0.75 inch
+
+function CAGM.Meters(units)
+	return units / CAGM.UNITS_PER_METER
+end
+
+function CAGM.Kmh(unitsPerSecond)
+	return CAGM.Meters(unitsPerSecond) * 3.6
+end
 
 -- commands sent from terminal menus to the server
 CAGM.CMD = {
