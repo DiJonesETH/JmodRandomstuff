@@ -131,6 +131,78 @@ function CAGM.GetModule(bomb)
 	return IsValid(mod) and mod.Bomb == bomb and mod or nil
 end
 
+function CAGM.GetRamjet(bomb)
+	if not IsValid(bomb) then return end
+	local ram = bomb.CAGM_Ramjet
+
+	return IsValid(ram) and ram.Bomb == bomb and ram or nil
+end
+
+--[[ Straps an entity to the outside of a bomb: entity +Y looks along the nose, entity +Z points away from the bomb.
+	side: unit vector in bomb space across the nose, by default the side the entity is on right now
+	other: something that is already strapped on, the opposite side is taken if it is in the way
+	returns nose and side in bomb space, radius of the bomb, visual scale ]]
+function CAGM.MountOnBomb(ent, bomb, side, other)
+	local nose, center, radius = CAGM.GetBombGeometry(bomb)
+
+	if not side then
+		local rel = bomb:WorldToLocal(ent:LocalToWorld(ent:OBBCenter())) - center
+		side = rel - nose * rel:Dot(nose)
+		-- snap to 45 degree steps so that the kit does not sit crooked
+		if side:LengthSqr() < 1 then side = Vector(0, 0, 1) - nose * nose.z end
+		if side:LengthSqr() < .01 then side = Vector(1, 0, 0) end
+		side:Normalize()
+		local a = math.abs(nose.z) > .7 and Vector(1, 0, 0) or Vector(0, 0, 1)
+		local b = nose:Cross(a)
+		local ang = math.rad(math.Round(math.deg(math.atan2(side:Dot(b), side:Dot(a))) / 45) * 45)
+		side = a * math.cos(ang) + b * math.sin(ang)
+		if other and other.Side and side:Dot(other.Side) > .5 then side = -other.Side end
+	end
+
+	local scale = math.Clamp(radius / 8.3, .6, 2)
+	local fwd = bomb:LocalToWorld(nose) - bomb:GetPos()
+	local up = bomb:LocalToWorld(side) - bomb:GetPos()
+	ent:SetAngles(fwd:Cross(up):AngleEx(up)) -- entity +X = right of the flight direction
+	local pos = bomb:LocalToWorld(center + side * (radius + 5 * scale))
+	ent:SetPos(pos)
+	ent:SetPos(pos - (ent:LocalToWorld(ent:OBBCenter()) - pos))
+	ent:SetParent(bomb)
+	bomb:DeleteOnRemove(ent)
+
+	return nose, side, radius, scale
+end
+
+-- nothing but air below the bomb; whatever is strapped to it does not count
+function CAGM.IsClearOfGround(bomb)
+	local filter = {bomb, CAGM.GetRamjet(bomb)}
+	local mod = CAGM.GetModule(bomb)
+
+	if mod then
+		filter[#filter + 1] = mod
+		if IsValid(mod:GetMotor()) then filter[#filter + 1] = mod:GetMotor() end
+	end
+
+	local pos = bomb:LocalToWorld(bomb:OBBCenter())
+
+	return not util.TraceLine({start = pos, endpos = pos - Vector(0, 0, 100), mask = MASK_SOLID, filter = filter}).Hit
+end
+
+-- mounted equipment has no collisions of its own, so it looks for a resource crate held next to it
+function CAGM.PollCrates(taker, radius)
+	for _, ent in ipairs(ents.FindInSphere(taker:GetPos(), radius)) do
+		if ent.IsJackyEZresource and ent.GetResource and ent:IsPlayerHolding() then
+			local have = ent:GetResource()
+			local used = taker:TryLoadResource(ent.EZsupplies, have)
+
+			if used >= have and used > 0 then
+				ent:Remove()
+			elseif used > 0 then
+				ent:SetEZsupplies(ent.EZsupplies, have - used)
+			end
+		end
+	end
+end
+
 -- JMod stabilizes bombs along their velocity on its own. A guided bomb does that itself, and as a bonus
 -- the wrapper tells where the nose of bombs we do not know is.
 local function WrapAeroDrag()
@@ -192,7 +264,21 @@ function CAGM.Equip(bomb, data)
 	return mod
 end
 
--- the bomb bay stores bombs as class names only, so it has to be taught to remember modules
+-- same for a ramjet described by ramjet:Export()
+function CAGM.EquipRamjet(bomb, data)
+	local ram = ents.Create(data.Class)
+	if not IsValid(ram) then return end
+	ram:SetPos(bomb:GetPos())
+	JMod.SetEZowner(ram, JMod.GetEZowner(bomb))
+	ram:Spawn()
+	ram:Activate()
+	ram:SetFuel(data.Fuel)
+	ram:AttachToBomb(bomb, data.Side)
+
+	return ram
+end
+
+-- the bomb bay stores bombs as class names only, so it has to be taught to remember modules and ramjets
 local function WrapBombBay()
 	local stored = scripted_ents.GetStored("ent_jack_gmod_ezbombbay")
 	local ENT = stored and stored.t
@@ -204,11 +290,14 @@ local function WrapBombBay()
 		if not IsValid(bomb) or bomb.CAGM_InBay then return end -- it is about to be removed, do not load it twice
 		local mod, before = CAGM.GetModule(bomb), #self.Bombs
 		local data = mod and mod:Export()
+		local ram = CAGM.GetRamjet(bomb)
+		local ramData = ram and ram:Export()
 		local ret = Load(self, bomb, ...)
 
 		if #self.Bombs > before then
 			bomb.CAGM_InBay = true
-			self.Bombs[#self.Bombs][3] = data or nil
+			self.Bombs[#self.Bombs].CAGM_Module = data or nil
+			self.Bombs[#self.Bombs].CAGM_Ramjet = ramData or nil
 		end
 
 		return ret
@@ -217,8 +306,8 @@ local function WrapBombBay()
 	function ENT:BombRelease(slot, arm, ply, ...)
 		local num = slot or #self.Bombs
 		local info = self.Bombs[num]
-		local data, class = info and info[3], info and info[1]
-		if not data then return Release(self, slot, arm, ply, ...) end
+		local data, ramData, class = info and info.CAGM_Module, info and info.CAGM_Ramjet, info and info[1]
+		if not (data or ramData) then return Release(self, slot, arm, ply, ...) end
 		local known = {}
 		for _, ent in ipairs(ents.FindByClass(class)) do known[ent] = true end
 		local ret = Release(self, slot, arm, ply, ...)
@@ -230,7 +319,8 @@ local function WrapBombBay()
 
 
 		if IsValid(dropped) then
-			local mod = CAGM.Equip(dropped, data)
+			local mod = data and CAGM.Equip(dropped, data)
+			if ramData then CAGM.EquipRamjet(dropped, ramData) end
 			if mod then mod.LaunchPlatform = CAGM.Platform(self) end
 		end
 

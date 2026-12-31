@@ -35,7 +35,8 @@ CAGM.DecalRects = {
 	rocket_sarh = {0, .25, .5, .0625, "decals2"},
 	rocket_arh = {.5, .25, .5, .0625, "decals2"},
 	rocket_ir = {0, .3125, .5, .0625, "decals2"},
-	designator = {.5, .3125, .5, .0625, "decals2"}
+	designator = {.5, .3125, .5, .0625, "decals2"},
+	ramjet = {0, .375, .5, .0625, "decals2"}
 }
 
 ---------------------------------------------------------------- builder
@@ -254,6 +255,14 @@ function B:scale(k)
 	end
 end
 
+-- copies another builder's triangles, moved by o
+function B:add(other, o)
+	for mat, verts in pairs(other.mats) do
+		local l = self:list(mat)
+		for _, v in ipairs(verts) do l[#l + 1] = {V(v[1][1] + o[1], v[1][2] + o[2], v[1][3] + o[3]), v[2], v[3]} end
+	end
+end
+
 function B:bolts(axis, pts, r, h)
 	for _, p in ipairs(pts) do self:cyl("metal_bare", axis, p, 0, h or .25, r or .3, nil, 6) end
 end
@@ -449,6 +458,39 @@ CAGM.Models.motor_he = function()
 		end
 	end
 	b:scale(.82) -- as thick as the CAGM SARH body, so that both share one axis
+	return b.mats
+end
+
+-- ramjet pod: open intake with a shock cone, pylon towards the bomb (-Z)
+CAGM.Models.ramjet = function()
+	local b = NewBuilder()
+	local o = {0, 0, .6}
+	b:revolve("paint_gray", "x", o, {{-17, 3.9}, {-14, 4.6}, {13, 4.6}, {19, 4.0}, {22, 3.5}}, 28)
+	-- intake: lip, duct and cone
+	b:revolve("metal_bare", "x", o, {{22, 3.5}, {22.5, 3.3}, {22.5, 3.1}}, 28)
+	b:revolve("metal_dark", "x", o, {{11, 0}, {11.1, 3.4}, {22.5, 3.1}}, 28, {flip = true})
+	b:revolve("metal_bare", "x", o, {{11, 1.7}, {19, 1.7}, {25.5, 0}}, 20)
+	-- combustion chamber and nozzle
+	b:revolve("metal_dark", "x", o, {{-23.5, 4.1}, {-20, 3.1}, {-17, 3.7}, {-16.8, 3.9}}, 28)
+	b:revolve("scorched", "x", o, {{-23.5, 3.9}, {-20, 2.9}, {-15, 3.3}, {-14.9, 0}}, 28, {flip = true})
+	b:revolve("metal_dark", "x", o, {{-23.5, 3.9}, {-23.5, 4.1}}, 28, {flip = true})
+	for _, x in ipairs({-13.4, 12}) do b:cyl("metal_dark", "x", {x, 0, .6}, -.6, .6, 4.8, nil, 28) end
+	-- pylon and strap lugs
+	b:box("metal_dark", -13, -1.5, -5, 11, 1.5, -3.6)
+	b:box("rubber", -10, -3.4, -5, -6, 3.4, -4.2)
+	b:box("rubber", 4, -3.4, -5, 8, 3.4, -4.2)
+	-- filler cap on top
+	b:cyl("metal_bare", "z", {8, 0, 5}, 0, .7, 1.5, nil, 14)
+	b:cyl("paint_red", "z", {8, 0, 5.7}, 0, .5, 1.1, nil, 6)
+	-- stabilizers, clear of the bomb
+	for _, a in ipairs({pi / 6, pi / 2, pi * 5 / 6}) do
+		local f = NewBuilder()
+		f:fin("paint_red", {{-16.5, 4}, {-9, 4.4}, {-13.5, 8}, {-17, 8}}, a, .35)
+		b:add(f, o)
+	end
+	local w = NewBuilder()
+	w:wrapX("ramjet", -5, 10, 4.63, .33)
+	b:add(w, o)
 	return b.mats
 end
 

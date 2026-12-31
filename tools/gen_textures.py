@@ -289,6 +289,9 @@ def decals2(n=2048):
     r = R(.5, .3125, .5, .0625)
     d.rectangle((r[0], r[1], r[0] + r[2] - 1, r[1] + r[3] - 1), fill=yellow)
     fit(d, (r[0] + 30, r[1] + 16, r[2] - 60, r[3] - 32), "DANGER  INVISIBLE LASER", black)
+    r = R(0, .375, .5, .0625)
+    d.rectangle((r[0], r[1], r[0] + r[2] - 1, r[1] + r[3] - 1), fill=yellow)
+    fit(d, (r[0] + 30, r[1] + 16, r[2] - 60, r[3] - 32), "RAMJET  EZ FUEL ONLY", black)
     a = np.asarray(im, float) * (.88 + .2 * fbm(n, 6))[..., None]
     ch = np.clip((fbm(n, 24, 5) - .74) * 22, 0, 1)[..., None] * .5
     return finish(a * (1 - ch) + np.array([112, 112, 108.]) * ch).resize((1024, 1024), Image.LANCZOS)

@@ -553,3 +553,144 @@ Scenario("gliding costs height", function()
 	end
 	return true, table.concat(out, "; ")
 end)
+
+local function MakeRamjet(bomb, fuel)
+	local r = ents.Create("ent_jack_gmod_ezramjet")
+	r:SetPos(bomb:LocalToWorld(Vector(0, 0, 40)))
+	r:Spawn()
+	r:SetFuel(fuel or 100)
+	assert(r:TryAttach(bomb), "ramjet refused")
+	return r
+end
+
+Scenario("ramjet lights up in the air and holds its speed", function()
+	local out = {}
+	for class, yaw in pairs({ezbomb = -90, ezsmallbomb = -90, ezbigbomb = -90, ezmoab = 90, ezthermobaricbomb = 0}) do
+		World.sky = 90000
+		local b = MakeBomb("ent_jack_gmod_" .. class, Vector(0, 0, 60000), Vector(900, 0, 0), Angle(0, yaw, 0))
+		local r = MakeRamjet(b)
+		local t0, lo, hi, lit = CurTime(), 1e9, 0
+		Run(19, function()
+			if r:GetState() == 1 then lit = lit or CurTime() - t0 end
+			if CurTime() - t0 > 3 then
+				local v = b:GetVelocity():Length()
+				lo, hi = math.min(lo, v), math.max(hi, v)
+			end
+		end)
+		assert(lit and lit >= .5 and lit < .8, class .. ": ignition at " .. tostring(lit))
+		assert(lo > 2150 and hi < 2250, class .. ": speed " .. lo .. ".." .. hi)
+		Run(3)
+		assert(r:GetState() == 0 and r:GetFuel() == 0, class .. ": still burning")
+		out[#out + 1] = string.format("%s %.0f..%.0f", class, lo, hi)
+		b:Remove()
+		assert(not IsValid(r), "ramjet outlived its bomb")
+	end
+	return true, table.concat(out, ", ")
+end)
+
+Scenario("ramjet stays off when it should", function()
+	local b = MakeBomb("ent_jack_gmod_ezbomb", Vector(0, 0, 5000), Vector(900, 0, 0), EAST)
+	local r = MakeRamjet(b)
+	local plane = MakeTarget(Vector(0, 0, 5000), Vector(900, 0, 0))
+	constraint.Weld(b, plane)
+	Run(2)
+	assert(r:GetState() == 0 and r:GetFuel() == 100, "burns on the rack")
+	b:SetState(0)
+	constraint.RemoveAll(b)
+	Run(1)
+	assert(r:GetState() == 0, "burns on an unarmed bomb")
+	b:SetState(1) r:SetFuel(0)
+	Run(1)
+	assert(r:GetState() == 0, "burns without fuel")
+	local g = MakeBomb("ent_jack_gmod_ezbomb", Vector(0, 0, 20), Vector(), EAST)
+	g._static = true
+	local rg = MakeRamjet(g)
+	Run(2)
+	assert(rg:GetState() == 0, "burns on the ground")
+	return true, "rack, unarmed, empty tank, ground"
+end)
+
+Scenario("ramjet takes fuel from an EZ Fuel Can", function()
+	local function Can(pos, amount, typ)
+		local c = ents.Create("ent_jack_gmod_ezfuel")
+		c.IsJackyEZresource, c.EZsupplies, c._IsPlayerHolding, c.res = true, typ or JMod.EZ_RESOURCE_TYPES.FUEL, true, amount
+		c.GetResource = function(s) return s.res end
+		c.SetEZsupplies = function(s, _, n) s.res = n end
+		c:SetPos(pos)
+		return c
+	end
+	local b = MakeBomb("ent_jack_gmod_ezbomb", Vector(0, 0, 20), Vector(), EAST)
+	b._static = true
+	local r = MakeRamjet(b, 30)
+	local water = Can(r:GetPos(), 100, "water")
+	Run(1)
+	assert(r:GetFuel() == 30 and water.res == 100, "took something else")
+	local can = Can(r:GetPos(), 100)
+	Run(1)
+	assert(r:GetFuel() == 100 and can.res == 30, "tank " .. r:GetFuel() .. ", can " .. can.res)
+	r:SetFuel(0)
+	Run(1)
+	assert(r:GetFuel() == 30 and not IsValid(can), "empty can is still there")
+	return true, "partial and full transfer"
+end)
+
+Scenario("ramjet and CAGM share a bomb", function()
+	for i = 1, 2 do
+		local b = MakeBomb("ent_jack_gmod_ezbomb", Vector(0, 0, 500), Vector(), EAST)
+		local r, m
+		if i == 1 then r = MakeRamjet(b) m = MakeModule("gnss", b) else m = MakeModule("gnss", b) r = MakeRamjet(b) end
+		assert(r.Side:Dot(m.Side) < -.99, "they overlap")
+		b:Remove()
+	end
+	local target, res = Vector(30000, 4000, 0), {}
+	for i = 1, 2 do
+		local b = MakeBomb("ent_jack_gmod_ezbomb", Vector(0, 0, 4000), Vector(1000, 0, 0), EAST)
+		local m = MakeModule("gnss", b)
+		if i == 2 then MakeRamjet(b) end
+		m:Upload(target)
+		local t0, last = CurTime(), 0
+		-- the ground of the mock engine eats speed before the bomb goes off, so take it from the step before
+		local hit = Run(90, function() if not Boom then last = b:GetVelocity():Length() end end)
+		res[i] = {miss = hit and hit.pos:Distance(target) or 1e9, time = CurTime() - t0, spd = last}
+	end
+	assert(res[2].miss < 150 and res[2].spd > 2000, "miss " .. res[2].miss .. " at " .. res[2].spd)
+	return res[2].time < res[1].time, string.format("miss %.0f u, %.0f s instead of %.0f s", res[2].miss, res[2].time, res[1].time)
+end)
+
+Scenario("bomb bay and duplicator remember the ramjet", function()
+	local bay = ents.Create("ent_jack_gmod_ezbombbay")
+	bay:SetPos(Vector(0, 0, 3000))
+	bay.Bombs, bay.UpdateWireOutputs, bay._static = {}, function() end, true
+	bay:PhysicsInit()
+	constraint.NoCollide = function() return NULL end
+	local b = MakeBomb("ent_jack_gmod_ezsmallbomb", Vector(0, 0, 3000), Vector(), EAST)
+	b._IsPlayerHolding, b.EZbombBaySize = true, b.EZbombBaySize or 20
+	MakeRamjet(b, 55)
+	bay:LoadBomb(b)
+	Run(.5)
+	bay:BombRelease(1, true, NULL)
+	local out = ents.FindByClass("ent_jack_gmod_ezsmallbomb")[1]
+	local r = CAGM.GetRamjet(out)
+	assert(r and r:GetFuel() == 55 and not CAGM.GetModule(out), "bay lost it")
+
+	r:PreEntityCopy()
+	local b2 = MakeBomb("ent_jack_gmod_ezsmallbomb", Vector(500, 0, 3000), Vector(), EAST)
+	b2.CAGM_Ramjet = r -- what the duplicator leaves behind
+	local r2 = ents.Create("ent_jack_gmod_ezramjet")
+	r2:Spawn()
+	r2.CAGM_Dupe, r2.Bomb = r.CAGM_Dupe, out
+	r2:PostEntityPaste(NULL, r2, {[out:EntIndex()] = b2})
+	return CAGM.GetRamjet(b2) == r2 and CAGM.GetRamjet(out) == r, "fuel level and side survive"
+end)
+
+Scenario("ramjet can be taken off", function()
+	local b = MakeBomb("ent_jack_gmod_ezbomb", Vector(0, 0, 5000), Vector(900, 0, 0), EAST)
+	local r = MakeRamjet(b)
+	Run(1)
+	assert(r:GetState() == 1)
+	r:Detach()
+	assert(r:GetState() == 0 and not CAGM.GetRamjet(b) and not r:GetMounted())
+	b:Remove()
+	assert(IsValid(r), "went away with the bomb")
+	return true, "engine stops, bomb is free"
+end)

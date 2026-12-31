@@ -11,6 +11,9 @@ CAGM.CV = {
 
 CAGM.CV.IRRange = CreateConVar("jmod_cagm_ir_range", "12000", Flags, "Detection range of the EZ IR Terminal, in units.", 1000, 60000)
 
+-- the engine itself stops everything at 4000 units/s
+CAGM.CV.RamjetSpeed = CreateConVar("jmod_cagm_ramjet_speed", "2200", Flags, "Speed the EZ Ramjet Engine holds, in units per second.", 500, 3900)
+
 -- commands sent from terminal menus to the server
 CAGM.CMD = {
 	SET_TARGET = 1,
@@ -146,6 +149,18 @@ local function Recipes()
 			},
 			category = "Other",
 			description = "Rocket motor for the EZ CAGM SARH, far faster than the regular one. Sticks to other objects too, if you dare."
+		},
+		["EZ Ramjet Engine"] = {
+			results = "ent_jack_gmod_ezramjet",
+			craftingReqs = {
+				[R.BASICPARTS] = 30,
+				[R.PRECISIONPARTS] = 10,
+				[R.STEEL] = 30,
+				[R.TITANIUM] = 10,
+				[R.CERAMIC] = 10
+			},
+			category = "Other",
+			description = "Straps to any EZ bomb. Lights up in the air after the drop and holds a constant speed while it has fuel. Comes empty, fill it from an EZ Fuel Can."
 		},
 		["EZ GNSS Terminal"] = {
 			results = "ent_jack_gmod_ezgnssterminal",

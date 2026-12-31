@@ -135,39 +135,13 @@ if SERVER then
 
 	-- side: unit vector in bomb space across the nose, by default the side the module is on right now
 	function ENT:AttachToBomb(bomb, side)
-		local nose, center, radius = CAGM.GetBombGeometry(bomb)
-
-		if not side then
-			local rel = bomb:WorldToLocal(self:LocalToWorld(self:OBBCenter())) - center
-			side = rel - nose * rel:Dot(nose)
-			-- snap to 45 degree steps so that the kit does not sit crooked
-			if side:LengthSqr() < 1 then side = Vector(0, 0, 1) - nose * nose.z end
-			if side:LengthSqr() < .01 then side = Vector(1, 0, 0) end
-			side:Normalize()
-			local a = math.abs(nose.z) > .7 and Vector(1, 0, 0) or Vector(0, 0, 1)
-			local b = nose:Cross(a)
-			local ang = math.rad(math.Round(math.deg(math.atan2(side:Dot(b), side:Dot(a))) / 45) * 45)
-			side = a * math.cos(ang) + b * math.sin(ang)
-		end
-
 		if self:IsPlayerHolding() then self:ForcePlayerDrop() end
-		local scale = math.Clamp(radius / 8.3, .6, 2)
-		self.Bomb, self.Nose, self.Side = bomb, nose, side
+		local nose, up, radius, scale = CAGM.MountOnBomb(self, bomb, side, CAGM.GetRamjet(bomb))
+		self.Bomb, self.Nose, self.Side = bomb, nose, up
 		bomb.CAGM_Module = self
 		self:SetVisScale(scale)
 		self:SetBandRadius(radius)
-
-		-- entity +Y is the nose of the module, entity +Z points away from the bomb
-		local fwd = bomb:LocalToWorld(nose) - bomb:GetPos()
-		local up = bomb:LocalToWorld(side) - bomb:GetPos()
-		local ang = fwd:Cross(up):AngleEx(up) -- entity +X = right of the flight direction
-		self:SetAngles(ang)
-		local pos = bomb:LocalToWorld(center + side * (radius + 5 * scale))
-		self:SetPos(pos)
-		self:SetPos(pos - (self:LocalToWorld(self:OBBCenter()) - pos))
-		self:SetParent(bomb)
 		self:SetMounted(true)
-		bomb:DeleteOnRemove(self)
 		self:SetState(STATE_OFF)
 		self:PlaceMotor()
 	end
@@ -354,7 +328,7 @@ if SERVER then
 
 		if data.HitEntity == game.GetWorld() then
 			local from = bomb:LocalToWorld(bomb:OBBCenter())
-			if util.TraceLine({start = from, endpos = from + data.OurOldVelocity, filter = bomb}).HitSky then return end
+			if util.TraceLine({start = from, endpos = from + data.OurOldVelocity, filter = {bomb, self, self:GetMotor(), CAGM.GetRamjet(bomb)}}).HitSky then return end
 		end
 
 		timer.Simple(0, function()
@@ -363,7 +337,7 @@ if SERVER then
 	end
 
 	function ENT:IsOwnStuff(ent)
-		return ent == self or ent == self.Bomb or ent == self:GetMotor() or (self.LaunchPlatform and self.LaunchPlatform[CAGM.Root(ent)]) or false
+		return ent == self or ent == self.Bomb or ent == self:GetMotor() or ent == CAGM.GetRamjet(self.Bomb) or (self.LaunchPlatform and self.LaunchPlatform[CAGM.Root(ent)]) or false
 	end
 
 	function ENT:Fly()
@@ -458,9 +432,7 @@ if SERVER then
 					self:BeginFlight()
 				elseif now - self.FreeSince >= .25 and phys:GetVelocity():Length() > 100 then
 					-- rolling off a table is not a drop
-					local pos = bomb:LocalToWorld(bomb:OBBCenter())
-					local tr = util.TraceLine({start = pos, endpos = pos - Vector(0, 0, 100), mask = MASK_SOLID, filter = {bomb, self, self:GetMotor()}})
-					if not tr.Hit then self:BeginFlight() end
+					if CAGM.IsClearOfGround(bomb) then self:BeginFlight() end
 				end
 			else
 				self.FreeSince = nil

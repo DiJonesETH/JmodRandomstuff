@@ -5,7 +5,7 @@ function Me:Alive() return true end
 function Me:InVehicle() return true end
 
 local made, spawned = {}, {}
-for _, c in ipairs({"ezcagm_gnss", "ezcagm_tvir", "ezcagm_sarh", "ezrocketmotor_he", "ezgnssterminal", "ezsarhradar", "ezrwr", "ezcmlauncher", "ezcagm_decoy", "ezirsmoke", "ezcagm_smoke", "ezircm", "ezherocket_sarh", "ezherocket_arh", "ezherocket_ir", "ezirterminal", "eztvterminal"}) do
+for _, c in ipairs({"ezcagm_gnss", "ezcagm_tvir", "ezcagm_sarh", "ezrocketmotor_he", "ezgnssterminal", "ezsarhradar", "ezrwr", "ezcmlauncher", "ezcagm_decoy", "ezirsmoke", "ezcagm_smoke", "ezircm", "ezherocket_sarh", "ezherocket_arh", "ezherocket_ir", "ezramjet", "ezirterminal", "eztvterminal"}) do
 	local e = ents.Create("ent_jack_gmod_" .. c)
 	if c == "ezrocketmotor_he" then e.SetupDataTables = function(s) s:NetworkVar("Int", 0, "State") end end
 	if c:find("terminal") or c == "ezsarhradar" then e.PhysicsInit = function() end e.CustomInit = nil end
@@ -23,6 +23,8 @@ for _, k in ipairs({"gnss", "tvir", "sarh"}) do
 	assert(m.Open > .9, "wings did not open")
 end
 made.ezrocketmotor_he:SetState(2) made.ezrocketmotor_he:Draw()
+local ram = made.ezramjet
+ram:SetFuel(40) ram:SetMounted(true) ram:SetBandRadius(8.3) ram:SetPos(EyePos()) ram:Draw() ram:SetState(1) ram:Draw()
 local term, radar, rwr = made.ezgnssterminal, made.ezsarhradar, made.ezrwr
 term:SetElectricity(50) term:SetHasTarget(true) term:SetTarget(Vector(1, 2, 3)) term:Draw()
 radar:SetElectricity(50) radar:SetState(1) radar:Draw() radar:SetLock(made.ezcagm_tvir) radar:Draw()

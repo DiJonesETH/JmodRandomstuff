@@ -16,6 +16,11 @@ local Text = {
 	["cagm hint sticker"] = {"Hold it against a vehicle and release E to stick it there. ALT+E takes it off.", "Поднесите к технике и отпустите E, чтобы закрепить. ALT+E снимает."},
 	["cagm hint launcher"] = {"E: test shot. Flares are reloaded with chemicals, chaff with aluminum. Remotely: jmod_ez_flare", "E: пробный отстрел. ЛТЦ заряжаются химикатами, дипольные отражатели алюминием. Дистанционно: jmod_ez_flare"},
 	["cagm hint motor"] = {"High-Energy motors only fit the EZ CAGM SARH.", "Высокоэнергетический мотор подходит только к EZ CAGM SARH."},
+	["cagm hint ramjet mount"] = {
+		"Push the engine against an EZ bomb while holding it to mount it. Hold an EZ Fuel Can against it to refuel. ALT+E takes it off.",
+		"Прижмите двигатель к любой EZ-бомбе, удерживая его в руках, и он закрепится. Заправка: поднесите канистру EZ Fuel Can. ALT+E снимает двигатель."
+	},
+	["cagm hint ramjet"] = {"It lights up by itself after the drop. The bomb has to be armed and the tank must not be empty.", "Запускается сам после сброса. Бомба должна быть взведена, а бак заправлен."},
 	["cagm hint smoke"] = {"E or jmod_ez_smoke: fire all loaded smoke charges. Reload with chemicals.", "E или jmod_ez_smoke: отстрел всех дымовых зарядов. Перезарядка химикатами."},
 	["cagm hint ircm"] = {"Works on its own. E switches it on and off.", "Работает сама. E включает и выключает."},
 	["cagm hint rocket"] = {"E: pick up, ALT+E: arm. Link it at a terminal, lock an airborne vehicle and launch.", "E: взять, ALT+E: взвести. Привяжите к терминалу, захватите технику в воздухе и запускайте."},
@@ -66,6 +71,7 @@ local Text = {
 	["cagm rwr search"] = {"SEARCH", "ОБЗОР"},
 	["cagm rwr lock"] = {"LOCK", "ЗАХВАТ"},
 	["cagm rwr launch"] = {"MISSILE", "ПУСК РАКЕТЫ"},
+	["cagm fuel"] = {"FUEL", "ТОПЛИВО"},
 	["cagm flares"] = {"FLARE", "ЛТЦ"},
 	["cagm chaff"] = {"CHAFF", "ДО"}
 }
@@ -89,6 +95,7 @@ local function Register()
 	H["ent_jack_gmod_ezcagm_tvir"] = {LangKey = "cagm hint module", Followup = "cagm hint tvir"}
 	H["ent_jack_gmod_ezcagm_sarh"] = {LangKey = "cagm hint module", Followup = "cagm hint sarh"}
 	H["ent_jack_gmod_ezrocketmotor_he"] = {LangKey = "cagm hint motor"}
+	H["ent_jack_gmod_ezramjet"] = {LangKey = "cagm hint ramjet mount", Followup = "cagm hint ramjet"}
 	H["ent_jack_gmod_ezgnssterminal"] = {LangKey = "cagm hint terminal"}
 	H["ent_jack_gmod_ezsarhradar"] = {LangKey = "cagm hint radar"}
 	H["ent_jack_gmod_ezirsmoke"] = {LangKey = "cagm hint sticker", Followup = "cagm hint smoke"}
