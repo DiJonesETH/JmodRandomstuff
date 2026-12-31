@@ -27,10 +27,19 @@ const scenes = {
   ent_jack_gmod_ezsarhradar: [['radar'], ['radar_head', [-4, 0, 24], [0, 0, -25]]],
   ent_jack_gmod_ezrwr: [['rwr']],
   ent_jack_gmod_ezcmlauncher: [['launcher']],
+  ent_jack_gmod_ezcagm_laser: [['laser'], ['laser_wing', [5, 3.6, 3]], ['laser_wing', [5, -3.6, 3], [180, 0, 0]]],
+  ent_jack_gmod_ezherocket_sarh: [['rocket_sarh']],
+  ent_jack_gmod_ezherocket_arh: [['rocket_arh']],
+  ent_jack_gmod_ezherocket_ir: [['rocket_ir']],
+  ent_jack_gmod_ezirterminal: [['ir_terminal'], ['ir_head', [-4, 0, 24], [0, 0, -25]]],
+  ent_jack_gmod_eztvterminal: [['tv_terminal']],
+  ent_jack_gmod_ezircm: [['ircm'], ['ircm_lamp', [0, 0, .1]]],
+  ent_jack_gmod_ezirsmoke: [['smoke', [0, 0, 0], [0, 0, 90]]],
+  ent_jack_gmod_ezlaserdesignator: [['designator']],
   sheet_folded: module_('gnss', false),
   sheet_mounted_gnss: module_('gnss', true, bomb),
   sheet_mounted_tvir: module_('tvir', true, bomb),
-  sheet_mounted_sarh: module_('sarh', true, bomb.concat([['motor_he', [-37.5, 0, 1], [0, 90, 0]]])),
+  sheet_mounted_sarh: module_('sarh', true, bomb.concat([['motor_he', [-34.4, 0, 0], [0, 90, 0]]])),
 };
 const html = `<canvas id=c></canvas><script type="importmap">{"imports":{"three":"/three/build/three.module.js"}}</script>
 <script type=module>
@@ -114,7 +123,8 @@ window.ready = true;
   fs.mkdirSync(outDir, { recursive: true });
   for (const [name, parts] of Object.entries(scenes)) {
     if (size <= 256 && name.startsWith('sheet')) continue;
-    const u = await pg.evaluate(([p, d]) => window.shoot(p, d), [parts, [6, -5, 4.2]]);
+    const view = name.includes('mounted_sarh') || name.includes('herocket') ? [3, -9, 3] : [6, -5, 4.2];
+    const u = await pg.evaluate(([p, d]) => window.shoot(p, d), [parts, view]);
     fs.writeFileSync(path.join(outDir, name + '.png'), Buffer.from(u.split(',')[1], 'base64'));
   }
   await b.close(); srv.close();

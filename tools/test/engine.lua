@@ -111,7 +111,7 @@ function isentity(e) return type(e) == "table" and e._ent or false end
 function EM:IsValid() return not self._removed end
 function EM:EntIndex() return self._index end
 function EM:GetClass() return self._class end
-for _, n in ipairs({"SetModel", "SetSolid", "SetMoveType", "DrawShadow", "SetUseType", "EmitSound", "StopSound", "SetMaterial", "SetSkin", "SetCollisionGroup", "SetNoDraw", "SetNotSolid", "TakePhysicsDamage", "RemoveCallback", "Fire", "ForcePlayerDrop", "SetNW2Bool"}) do EM[n] = function() end end
+for _, n in ipairs({"SetModel", "SetSolid", "SetMoveType", "DrawShadow", "SetUseType", "EmitSound", "StopSound", "SetMaterial", "SetSkin", "SetCollisionGroup", "SetNoDraw", "SetNotSolid", "TakePhysicsDamage", "RemoveCallback", "Fire", "ForcePlayerDrop", "SetModelScale", "SetNW2Bool"}) do EM[n] = function() end end
 for _, n in ipairs({"IsPlayer", "IsNPC", "IsNextBot", "IsWorld", "IsVehicle", "IsPlayerHolding", "GetNoDraw", "IsOnFire"}) do EM[n] = function(s) return s["_" .. n] or false end end
 function EM:WaterLevel() return 0 end
 function EM:Health() return 100 end

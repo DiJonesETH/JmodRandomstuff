@@ -25,7 +25,17 @@ CAGM.DecalRects = {
 	radar = {.5, .75, .5, .125},
 	bezel = {0, .75, .5, .25},
 	arrow = {.5, .875, .25, .125},
-	data = {.75, .875, .25, .125}
+	data = {.75, .875, .25, .125},
+	-- second atlas
+	laser = {0, 0, .5, .125, "decals2"},
+	irterm = {.5, 0, .5, .125, "decals2"},
+	tvterm = {0, .125, .5, .125, "decals2"},
+	ircm = {.5, .125, .25, .125, "decals2"},
+	smoke = {.75, .125, .25, .125, "decals2"},
+	rocket_sarh = {0, .25, .5, .0625, "decals2"},
+	rocket_arh = {.5, .25, .5, .0625, "decals2"},
+	rocket_ir = {0, .3125, .5, .0625, "decals2"},
+	designator = {.5, .3125, .5, .0625, "decals2"}
 }
 
 ---------------------------------------------------------------- builder
@@ -188,8 +198,60 @@ function B:decal(name, c, right, up)
 	local pad = 1 / 1024
 	local u0, v0, u1, v1 = r[1] + pad, r[2] + pad, r[1] + r[3] - pad, r[2] + r[4] - pad
 	local a, b, c_, d = P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)
-	self:tri("decals", a, b, c_, nil, nil, nil, {u0, v1}, {u1, v1}, {u1, v0})
-	self:tri("decals", a, c_, d, nil, nil, nil, {u0, v1}, {u1, v0}, {u0, v0})
+	self:tri(r[5] or "decals", a, b, c_, nil, nil, nil, {u0, v1}, {u1, v1}, {u1, v0})
+	self:tri(r[5] or "decals", a, c_, d, nil, nil, nil, {u0, v1}, {u1, v0}, {u0, v0})
+end
+
+-- label bent around a body along X, on both sides. half: half of the angle it covers
+function B:wrapX(name, x0, x1, R, half)
+	local r, n = CAGM.DecalRects[name], 6
+	local mat = r[5] or "decals"
+
+	for side = 0, 1 do
+		for i = 0, n - 1 do
+			-- k0/k1 run from the lower to the upper edge
+			local k0, k1 = i / n, (i + 1) / n
+			local t0, t1 = (k0 * 2 - 1) * half, (k1 * 2 - 1) * half
+			if side == 1 then t0, t1 = pi - t0, pi - t1 end
+			local v0, v1 = r[2] + r[4] * (1 - k0), r[2] + r[4] * (1 - k1)
+			-- text runs to the right for whoever looks at this side
+			local xl, xr = side == 0 and x1 or x0, side == 0 and x0 or x1
+			local function P(x, t) return V(x, R * cos(t), R * sin(t)) end
+			local n0, n1 = V(0, cos(t0), sin(t0)), V(0, cos(t1), sin(t1))
+			local a, b, c, d = P(xl, t0), P(xr, t0), P(xr, t1), P(xl, t1)
+			local u0, u1 = r[1] + .001, r[1] + r[3] - .001
+			self:tri(mat, a, b, c, n0, n0, n1, {u0, v0}, {u1, v0}, {u1, v1})
+			self:tri(mat, a, c, d, n0, n1, n1, {u0, v0}, {u1, v1}, {u0, v1})
+		end
+	end
+end
+
+-- flat fin on a body along X. pts: outline {x, r}, counter-clockwise when x points right and r up; ang: around the body
+function B:fin(mat, pts, ang, thick)
+	local c, s, h = cos(ang), sin(ang), thick / 2
+	local function P(p, t) return V(p[1], c * p[2] - s * t, s * p[2] + c * t) end
+
+	for i = 2, #pts - 1 do
+		self:tri(mat, P(pts[1], -h), P(pts[i], -h), P(pts[i + 1], -h))
+		self:tri(mat, P(pts[1], h), P(pts[i + 1], h), P(pts[i], h))
+	end
+
+	for i = 1, #pts do
+		local p, q = pts[i], pts[i % #pts + 1]
+		self:quad(mat, P(p, h), P(p, -h), P(q, -h), P(q, h))
+	end
+end
+
+function B:fins(mat, pts, thick, offset)
+	for i = 0, 3 do self:fin(mat, pts, (offset or pi / 4) + i * pi / 2, thick) end
+end
+
+function B:scale(k)
+	for _, l in pairs(self.mats) do
+		for _, v in ipairs(l) do
+			v[1] = {v[1][1] * k, v[1][2] * k, v[1][3] * k}
+		end
+	end
 end
 
 function B:bolts(axis, pts, r, h)
@@ -386,6 +448,7 @@ CAGM.Models.motor_he = function()
 			end
 		end
 	end
+	b:scale(.82) -- as thick as the CAGM SARH body, so that both share one axis
 	return b.mats
 end
 
@@ -533,6 +596,235 @@ CAGM.Models.launcher = function()
 	b:decal("cm", {5.5, 5.65, -1}, {-4.4, 0, 0}, {0, 0, 2.1})
 	b:decal("hazard", {-5.5, 5.65, -1}, {-4.4, 0, 0}, {0, 0, 1.2})
 	b:decal("ports", {11.85, 0, -1}, {0, 3.4, 0}, {0, 0, 1.6})
+	return b.mats
+end
+
+---------------------------------------------------------------- second generation: laser, terminals, IRCM, smoke, rockets
+CAGM.WingPivot.laser = CAGM.WingPivot.gnss
+CAGM.SeekerPos.laser = {30, 0, .2}
+CAGM.Models.laser_wing = LongWing("paint_tan")
+
+CAGM.Models.laser = function()
+	local b = NewBuilder()
+	b:loft("paint_tan", {{-22, 4.2, -4.2, 2.0, 1.2}, {-19, 5, -4.2, 2.5, 1.2}, {14, 5, -4.2, 2.5, 1.2}, {18.5, 3.6, -3.4, 2.4, 1.5}}, "metal_dark")
+	ModuleBody(b, "paint_tan")
+	WingBox(b)
+	-- free swinging seeker head with a ring tail, like on the first laser guided bombs
+	local o = {0, 0, 0}
+	b:cyl("metal_dark", "x", o, 18, 20, 3, 2, 20)
+	b:sphere("metal_bare", "x", {20.3, 0, 0}, 1.5, 16)
+	b:revolve("paint_tan", "x", o, {{21, 0}, {21, 1.5}, {22, 1.9}, {27.5, 1.9}, {28.6, 1.6}}, 20)
+	b:cyl("metal_bare", "x", o, 28.4, 29.2, 1.6, nil, 20)
+	b:sphere("glass_red", "x", {28.9, 0, 0}, 1.35, 20, 0, 1)
+	b:revolve("metal_dark", "x", o, {{21.4, 3.5}, {21.4, 3.8}, {24.6, 3.8}, {24.6, 3.5}, {21.4, 3.5}}, 24)
+	for i = 0, 3 do
+		local a = pi / 4 + i * pi / 2
+		b:fin("metal_dark", {{21.6, 1.5}, {24.4, 1.8}, {24.4, 3.6}, {21.6, 3.6}}, a, .22)
+	end
+	b:decal("laser", {-3.5, -5.04, -.9}, {8.5, 0, 0}, {0, 0, 1.6})
+	b:decal("laser", {-3.5, 5.04, -.9}, {-8.5, 0, 0}, {0, 0, 1.6})
+	b:decal("stripe", {-17.2, -5.05, -.9}, {1.8, 0, 0}, {0, 0, 2.2})
+	b:decal("stripe", {-17.2, 5.05, -.9}, {-1.8, 0, 0}, {0, 0, 2.2})
+	b:decal("ports", {10, -5.05, -.9}, {2.6, 0, 0}, {0, 0, 1.3})
+	b:decal("arrow", {10, 5.05, -.9}, {-2.6, 0, 0}, {0, 0, 1.3})
+	return b.mats
+end
+
+-- rockets keep the proportions and the paint job of the EZ HE Rocket: 77 units long, body radius 2.3
+local function RocketBody(b, noseX)
+	local o = {0, 0, 0}
+	b:revolve("paint_olive", "x", o, {{-35, 0}, {-35, 2.1}, {-34.6, 2.3}, {-17, 2.3}}, 20)
+	b:revolve("rust", "x", o, {{-17, 2.3}, {-17, 2.36}, {-15.6, 2.36}, {-15.6, 2.3}}, 20)
+	b:revolve("paint_white", "x", o, {{-15.6, 2.3}, {noseX, 2.3}}, 20)
+	-- nozzle
+	b:revolve("metal_dark", "x", o, {{-37, 1.9}, {-35.6, 1.5}, {-35, 1.2}}, 16)
+	b:revolve("scorched", "x", o, {{-37, 1.75}, {-35.6, 1.35}, {-34.9, .8}, {-34.8, 0}}, 16, {flip = true})
+	-- tail fins, control surfaces with a visible hinge gap
+	b:fins("paint_olive", {{-34.6, 2.2}, {-26.5, 2.2}, {-31, 6.2}, {-34.6, 6.2}}, .3)
+	b:cyl("metal_dark", "x", o, -26, -25.4, 2.45, nil, 20)
+	-- launch lugs
+	for _, x in ipairs({-8, 12}) do b:box("metal_bare", x - .9, -.35, 2.1, x + .9, .35, 3) end
+end
+
+CAGM.Models.rocket_sarh = function()
+	local b = NewBuilder()
+	local o = {0, 0, 0}
+	RocketBody(b, 29)
+	b:cyl("metal_dark", "x", o, 29, 30, 2.4, nil, 24)
+	b:revolve("radome", "x", o, {{30, 2.3}, {33, 2.1}, {36, 1.7}, {39, 1.1}, {41, .55}, {42, 0}}, 24)
+	-- cropped delta wings in the middle, rear link antennas
+	b:fins("paint_white", {{-4, 2.2}, {9, 2.2}, {1, 6.6}, {-4, 6.6}}, .28)
+	for i = 0, 1 do b:cyl("radome", "x", {-20, i == 0 and 2.5 or -2.5, 0}, -3, 3, .45, .3, 8) end
+	b:wrapX("rocket_sarh", 12, 27, 2.33, .42)
+	return b.mats
+end
+
+CAGM.Models.rocket_arh = function()
+	local b = NewBuilder()
+	local o = {0, 0, 0}
+	RocketBody(b, 25)
+	b:cyl("metal_bare", "x", o, 25, 25.8, 2.42, nil, 24)
+	b:revolve("metal_dark", "x", o, {{25.8, 2.35}, {30, 2.3}}, 24)
+	b:revolve("ceramic", "x", o, {{30, 2.3}, {34, 2.0}, {38, 1.45}, {42, .7}, {44, .2}, {44.4, 0}}, 24)
+	-- long strakes and big tail for hard turns
+	b:fins("paint_white", {{-12, 2.2}, {14, 2.2}, {9, 3.7}, {-12, 3.7}}, .26)
+	b:fins("paint_white", {{-24, 2.2}, {-17.8, 2.2}, {-21.5, 5.4}, {-24, 5.4}}, .28)
+	-- proximity fuse windows
+	for i = 0, 3 do
+		local a = i * pi / 2
+		b:cyl("glass_ir", "x", {21, 2.05 * cos(a), 2.05 * sin(a)}, -1.2, 1.2, .5, nil, 8)
+	end
+	b:wrapX("rocket_arh", 3, 18, 2.33, .42)
+	return b.mats
+end
+
+CAGM.Models.rocket_ir = function()
+	local b = NewBuilder()
+	local o = {0, 0, 0}
+	RocketBody(b, 26)
+	b:revolve("metal_dark", "x", o, {{26, 2.3}, {33, 2.3}, {35.5, 1.9}}, 24)
+	b:cyl("metal_bare", "x", o, 35.3, 36.2, 1.9, 1.75, 24)
+	b:sphere("glass_ir", "x", {35.9, 0, 0}, 1.7, 24, 0, 1)
+	b:sphere("metal_dark", "x", {35.4, 0, 0}, 1.25, 16, 0, 1)
+	-- double canards
+	b:fins("paint_olive", {{29.2, 2.2}, {33, 2.2}, {30.4, 5.2}, {29.2, 5.2}}, .24)
+	b:fins("paint_olive", {{25.6, 2.2}, {27.4, 2.2}, {26.4, 3.8}, {25.6, 3.8}}, .24)
+	-- rolleron tabs on small mid wings
+	b:fins("paint_white", {{-12, 2.2}, {-5, 2.2}, {-9, 5}, {-12, 5}}, .28)
+	b:cyl("rubber", "x", o, 22.6, 23.2, 2.38, nil, 20)
+	b:wrapX("rocket_ir", 4, 19, 2.33, .42)
+	return b.mats
+end
+
+CAGM.Models.ir_terminal = function()
+	local b = NewBuilder()
+	Console(b, "paint_tan", "irterm")
+	b:cyl("metal_dark", "z", {-4, 0, 17.8}, 0, 1.6, 6, nil, 24)
+	b:cyl("paint_tan", "z", {-4, 0, 19.4}, 0, 3.6, 3.4, 2.8, 20)
+	b:cyl("metal_bare", "z", {-4, 0, 23}, 0, 1, 2.2, nil, 16)
+	return b.mats
+end
+
+-- thermal ball on the mast of the IR terminal
+CAGM.Models.ir_head = function()
+	local b = NewBuilder()
+	b:cyl("metal_dark", "z", {0, 0, 0}, 0, 2, 3.2, 3.6, 20)
+	for s = -1, 1, 2 do
+		b:box("paint_tan", -2.2, s * 6.4 - .7, 1, 2.2, s * 6.4 + .7, 10.5)
+		b:cyl("metal_bare", "y", {0, s * 7.2, 9}, -.3, .3, 1.8, nil, 14)
+	end
+	b:box("paint_tan", -2.2, -6.4, .8, 2.2, 6.4, 2.2)
+	b:sphere("metal_dark", "x", {0, 0, 9}, 5.6, 24, -1, .8)
+	b:cyl("metal_bare", "x", {0, 1.4, 9.6}, 4, 5.6, 2.9, 2.7, 24)
+	b:sphere("glass_ir", "x", {3.6, 1.4, 9.6}, 2.9, 24, .55, 1)
+	b:cyl("metal_bare", "x", {0, -2.9, 7.4}, 3.6, 5.2, 1.4, 1.3, 18)
+	b:sphere("glass", "x", {4.2, -2.9, 7.4}, 1.3, 18, .3, 1)
+	return b.mats
+end
+
+CAGM.Models.tv_terminal = function()
+	local b = NewBuilder()
+	Console(b, "paint_gray", "tvterm")
+	-- joystick
+	b:cyl("rubber", "z", {15, -10.5, -1.6}, 0, .8, 2, 1.4, 14)
+	b:cyl("metal_dark", "z", {15, -10.5, -.8}, 0, 3.4, .5, nil, 10)
+	b:sphere("paint_red", "z", {15, -10.5, 3}, 1.1, 12)
+	-- video link: small dish and two whips
+	b:cyl("metal_dark", "z", {-8, 8, 17.8}, 0, 6, .9, nil, 12)
+	b:revolve("paint_white", "x", {-6.5, 8, 25}, {{0, 0}, {.4, 2}, {1.4, 4}, {2.8, 5.6}}, 24, {flip = true})
+	b:revolve("paint_gray", "x", {-6.8, 8, 25}, {{0, 0}, {.4, 2}, {1.4, 4}, {2.8, 5.6}}, 24)
+	b:cyl("metal_bare", "x", {-6.5, 8, 25}, 0, 4, .25, nil, 8)
+	b:cyl("radome", "x", {-6.5, 8, 25}, 4, 4.8, .7, .5, 10)
+	for _, x in ipairs({-11, 1}) do
+		b:cyl("metal_dark", "z", {x, -11, 17.8}, 0, 2, .8, .5, 10)
+		b:cyl("rubber", "z", {x, -11, 19.8}, 0, 15, .22, .12, 6)
+	end
+	return b.mats
+end
+
+-- IRCM: armored base, the lantern is a separate rotating part
+CAGM.Models.ircm = function()
+	local b = NewBuilder()
+	b:box("rubber", -5.6, -5.6, -5.9, 5.6, 5.6, -5)
+	b:loft("paint_olive", {{-5.4, 4.6, -5, -1.2, .8}, {-4.8, 5.4, -5, -.6, .8}, {4.8, 5.4, -5, -.6, .8}, {5.4, 4.6, -5, -1.2, .8}})
+	b:cyl("metal_dark", "z", {0, 0, -.7}, 0, .9, 4.6, 4.2, 24)
+	-- cap on four posts
+	for i = 0, 3 do
+		local a = pi / 4 + i * pi / 2
+		b:cyl("metal_bare", "z", {3.9 * cos(a), 3.9 * sin(a), .1}, 0, 5.2, .28, nil, 6)
+	end
+	b:cyl("paint_olive", "z", {0, 0, 5.2}, 0, .8, 4.6, 3.6, 24)
+	b:decal("ircm", {5.45, 0, -3.1}, {0, 3.4, 0}, {0, 0, 1.4})
+	b:decal("vent", {-5.45, 0, -3.1}, {0, -3.4, 0}, {0, 0, 1.4})
+	return b.mats
+end
+
+CAGM.Models.ircm_lamp = function()
+	local b, n = NewBuilder(), 8
+	b:cyl("scorched", "z", {0, 0, .2}, 0, 5, 1.2, nil, 12)
+	-- faceted reflector: every other facet is a shutter, that is what modulates the signal
+	for i = 0, n - 1 do
+		local t0, t1 = i * 2 * pi / n, (i + 1) * 2 * pi / n
+		local r = 3.2
+		b:quad(i % 2 == 0 and "glass_red" or "metal_dark", V(r * cos(t0), r * sin(t0), .3), V(r * cos(t1), r * sin(t1), .3), V(r * cos(t1), r * sin(t1), 5), V(r * cos(t0), r * sin(t0), 5))
+	end
+	return b.mats
+end
+
+-- three smoke mortars in a fan, long axis X like the chaff launcher, muzzles towards -Y of the mesh (front of the block)
+CAGM.SmokeTubes = {{-7, -26}, {0, 0}, {7, 26}} -- x, fan angle
+CAGM.Models.smoke = function()
+	local b = NewBuilder()
+	b:box("rubber", -11.4, -5.4, -5.9, 11.4, 5.4, -5.1)
+	b:loft("paint_olive", {{-11.6, 4.6, -5.1, -1.4, .8}, {-11, 5.4, -5.1, -.8, .8}, {11, 5.4, -5.1, -.8, .8}, {11.6, 4.6, -5.1, -1.4, .8}})
+	for _, t in ipairs(CAGM.SmokeTubes) do
+		-- build a tube along Z, then lean it 40 degrees forward and turn it into the fan
+		local tube = NewBuilder()
+		tube:revolve("paint_olive", "z", {0, 0, 0}, {{-1, 0}, {-1, 2.7}, {9, 2.7}, {9, 2.3}}, 18)
+		tube:revolve("metal_dark", "z", {0, 0, 0}, {{7.4, 0}, {7.4, 2.3}, {9, 2.3}}, 18, {flip = true})
+		tube:revolve("rust", "z", {0, 0, 0}, {{7.5, 0}, {8, 1.2}, {7.6, 2.25}}, 18, {flip = true})
+		tube:cyl("metal_dark", "z", {0, 0, 0}, 5.6, 6.6, 2.95, nil, 18)
+		local lean, yaw = 40 * pi / 180, t[2] * pi / 180
+		local function R(p)
+			-- around X towards -Y, then around Z
+			local y, z = p[2] * cos(lean) - p[3] * sin(lean), p[2] * sin(lean) + p[3] * cos(lean)
+			return p[1] * cos(yaw) - y * sin(yaw), p[1] * sin(yaw) + y * cos(yaw), z
+		end
+		for mat, l in pairs(tube.mats) do
+			local out = b:list(mat)
+			for _, v in ipairs(l) do
+				local x, y, z = R(v[1])
+				local nx, ny, nz = R(v[2])
+				out[#out + 1] = {{x + t[1], y + 2, z - 1.2}, {nx, ny, nz}, v[3]}
+			end
+		end
+	end
+	b:decal("smoke", {0, 5.45, -3}, {-4.6, 0, 0}, {0, 0, 1.9})
+	b:decal("hazard", {0, -5.45, -3}, {8, 0, 0}, {0, 0, 1})
+	b:decal("ports", {11.65, 0, -3.2}, {0, 3, 0}, {0, 0, 1.3})
+	return b.mats
+end
+
+-- handheld laser designator: looks along X
+CAGM.Models.designator = function()
+	local b = NewBuilder()
+	b:loft("paint_tan", {{-6, 3.4, -1.8, 2.2, .7}, {-5, 3.8, -2.2, 2.6, .7}, {4.5, 3.8, -2.2, 2.6, .7}, {5.5, 3.4, -1.9, 2.3, .7}}, "metal_dark")
+	-- objective, laser window, range finder window
+	b:cyl("metal_dark", "x", {5, 1.5, .4}, 0, 2.6, 1.75, 1.9, 24)
+	b:sphere("glass", "x", {6.6, 1.5, .4}, 1.6, 20, 0, 1)
+	b:cyl("metal_dark", "x", {5, -2, .9}, 0, 1.8, 1.1, 1.2, 18)
+	b:sphere("glass_red", "x", {6.2, -2, .9}, 1, 16, 0, 1)
+	b:cyl("metal_bare", "x", {5, -2, -1.1}, 0, 1, .6, nil, 12)
+	-- eyepiece and eye cup
+	b:cyl("metal_dark", "x", {-6, 1.5, .4}, -1.6, .2, 1.2, 1.4, 18)
+	b:revolve("rubber", "x", {-7.6, 1.5, .4}, {{-1.3, 1.7}, {0, 1.2}, {0, 1}, {-1.3, 1.5}}, 18)
+	-- grips and buttons, rail with a red dot housing
+	for s = -1, 1, 2 do b:box("rubber", -4.4, s * 4 - .35, -2, 3.4, s * 4 + .35, 2) end
+	b:cyl("paint_red", "z", {1.5, -2, 2.9}, 0, .5, .8, nil, 14)
+	b:cyl("metal_bare", "z", {-1.2, -2, 2.9}, 0, .35, .6, nil, 12)
+	b:box("metal_dark", -4, .6, 2.6, 3, 2.4, 3.2)
+	b:decal("designator", {-.4, -4.4, .2}, {3.4, 0, 0}, {0, 0, .8})
+	b:decal("designator", {-.4, 4.4, .2}, {-3.4, 0, 0}, {0, 0, .8})
 	return b.mats
 end
 

@@ -79,11 +79,40 @@ Scenario("mount geometry", function()
 			worst = math.max(worst, math.abs(d:Length() - r - 5 * m:GetVisScale()))
 			local mot = AddMotor(m, "ent_jack_gmod_ezrocketmotor")
 			assert(mot:GetUp():Dot(nose) > .999, class .. ": motor thrust is off axis")
-			assert((mot:WorldSpaceCenter() - m:WorldSpaceCenter()):Dot(nose) < -20, "motor is not behind the module")
+			assert((mot:WorldSpaceCenter() - m:WorldSpaceCenter()):Dot(nose) < -24 * m:GetVisScale(), "motor is not behind the module")
 			assert(mot.StuckTo == b)
+			local rel = mot:WorldSpaceCenter() - m:WorldSpaceCenter()
+			assert((rel - nose * rel:Dot(nose)):Length() < .01, class .. ": motor is not coaxial with the module")
 		end
 	end
 	return worst < .01, "all bombs, offset error " .. math.Round(worst, 4)
+end)
+
+-- axis height of the visible body: height in the model file * draw scale + draw offset, both from JMod's ENT:Draw
+Scenario("kit is centered on the visible bomb body", function()
+	for class, z in pairs({ezbomb = 10.1 * .9 - 3, ezbigbomb = 10.1 * 1.5 - 15, ezsmallbomb = 6, ezhebomb = 7.8 * .8}) do
+		local got = CAGM.BombGeometry["ent_jack_gmod_" .. class].center.z
+		assert(math.abs(got - z) < .3, class .. ": axis at " .. got .. ", body at " .. z)
+	end
+	return true, "EZ Bomb, Big Bomb, Small Bomb, Thin-Skinned Bomb"
+end)
+
+Scenario("jmod_ez_flare fires own launchers remotely", function()
+	local function Launcher(owner)
+		local t = MakeTarget(Vector(0, 0, 3000), Vector())
+		local l = ents.Create("ent_jack_gmod_ezcmlauncher")
+		l:SetPos(t:GetPos()) l:Spawn() l:SetParent(t)
+		l.EZowner = owner
+		return l
+	end
+	local ply = ents.Create("player")
+	ply.Alive, ply.InVehicle = function() return true end, function() return false end
+	local mine, other = Launcher(ply), Launcher(NULL)
+	World.time = 5
+	assert(CAGM.FireCountermeasures(ply) == 2 and mine:GetFlares() == 29 and mine:GetChaff() == 29)
+	World.time = 6
+	assert(CAGM.FireCountermeasures(ply, "flare") == 1 and mine:GetFlares() == 28 and mine:GetChaff() == 29)
+	return other:GetFlares() == 30, "only the owner's launcher fired"
 end)
 
 for _, c in ipairs({{"ezbomb", 0}, {"ezsmallbomb", 0}, {"ezbigbomb", 0}, {"ezmoab", 180}, {"ezthermobaricbomb", 90}}) do

@@ -261,6 +261,39 @@ def decals(n=2048):
 
 
 
+def decals2(n=2048):
+    im = Image.new("RGB", (n, n), (60, 60, 60))
+    d = ImageDraw.Draw(im)
+    R = lambda x, y, w, h: tuple(int(v * n) for v in (x, y, w, h))
+    olive, gray, white, tan = (74, 80, 52), (104, 108, 110), (196, 197, 192), (150, 132, 94)
+    yellow, red, black, cream = (222, 178, 32), (176, 38, 30), (22, 22, 22), (222, 214, 170)
+
+    def plate(r, bg, fg, big, small, frame=True):
+        x, y, w, h = r
+        d.rectangle((x, y, x + w - 1, y + h - 1), fill=bg)
+        if frame:
+            d.rectangle((x + 12, y + 12, x + w - 13, y + h - 13), outline=fg, width=5)
+        fit(d, (x + 40, y + h * .16, w - 80, h * .46), big, fg)
+        fit(d, (x + 40, y + h * .68, w - 80, h * .16), small, fg, MONO)
+
+    plate(R(0, 0, .5, .125), tan, black, "CAGM-L  LASER", "SEMI-ACTIVE LASER HOMING   1064 nm")
+    plate(R(.5, 0, .5, .125), tan, black, "IR SEARCH AND TRACK", "PASSIVE SENSOR   DO NOT TOUCH OPTICS", False)
+    plate(R(0, .125, .5, .125), gray, black, "TV/IR WEAPON CONTROL", "LIVE VIDEO LINK   OPERATOR IN THE LOOP", False)
+    plate(R(.5, .125, .25, .125), olive, cream, "IRCM", "EYE HAZARD")
+    plate(R(.75, .125, .25, .125), olive, cream, "IR SMOKE", "3 x MULTISPECTRAL")
+    for r, t, col in ((R(0, .25, .5, .0625), "JMOD HE-S  SARH", (62, 78, 30)), (R(.5, .25, .5, .0625), "JMOD HE-A  ARH", (150, 60, 24)),
+                      (R(0, .3125, .5, .0625), "JMOD HE-T  IR", red)):
+        d.rectangle((r[0], r[1], r[0] + r[2] - 1, r[1] + r[3] - 1), fill=white)
+        d.rectangle((r[0], r[1], r[0] + 60, r[1] + r[3] - 1), fill=col)
+        fit(d, (r[0] + 90, r[1] + 14, r[2] - 110, r[3] - 28), t, col)
+    r = R(.5, .3125, .5, .0625)
+    d.rectangle((r[0], r[1], r[0] + r[2] - 1, r[1] + r[3] - 1), fill=yellow)
+    fit(d, (r[0] + 30, r[1] + 16, r[2] - 60, r[3] - 32), "DANGER  INVISIBLE LASER", black)
+    a = np.asarray(im, float) * (.88 + .2 * fbm(n, 6))[..., None]
+    ch = np.clip((fbm(n, 24, 5) - .74) * 22, 0, 1)[..., None] * .5
+    return finish(a * (1 - ch) + np.array([112, 112, 108.]) * ch).resize((1024, 1024), Image.LANCZOS)
+
+
 TEX = {
     # name: (image factory, envmap tint, contrast)
     "paint_olive": (lambda: paint((80, 87, 55), wear=.6), .035),
@@ -275,6 +308,12 @@ TEX = {
     "glass": (lambda: lens((14, 22, 46), (62, 34, 92)), .75),
     "glass_ir": (lambda: lens((70, 44, 14), (120, 66, 20)), .7),
     "decals": (decals, .03),
+    # added later, kept last so that the noise of the older textures does not change
+    "decals2": (decals2, .03),
+    "paint_tan": (lambda: paint((156, 138, 100), wear=.55), .035),
+    "rust": (lambda: paint((132, 66, 30), wear=.3, seams=False, n=256), .02),
+    "ceramic": (lambda: paint((96, 100, 104), (130, 130, 130), .2, False, 256), .06),
+    "glass_red": (lambda: lens((58, 8, 14), (110, 22, 26)), .7),
 }
 
 VMT = '''"VertexLitGeneric"

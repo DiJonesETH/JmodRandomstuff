@@ -9,7 +9,7 @@ ENT.Spawnable = true
 ENT.AdminSpawnable = true
 ENT.ThrustPower = 60000 -- the regular motor has 20000
 ENT.CAGM_HighEnergy = true
-ENT.CAGM_HalfLength = 13
+ENT.CAGM_HalfLength = 10.3 -- mesh origin to the front end
 
 if SERVER then
 	function ENT:Launch()
@@ -30,7 +30,10 @@ elseif CLIENT then
 
 	function ENT:Draw()
 		self:SetRenderBounds(Vector(-20, -20, -30), Vector(20, 20, 20))
-		CAGM.DrawPart(self, CAGM.GetModel("motor_he"), CAGM.BaseMatrix(self))
+		-- a mounted motor follows the size of its module
+		local parent = self:GetParent()
+		local scale = IsValid(parent) and parent.IsCAGM and parent:GetVisScale() or 1
+		CAGM.DrawPart(self, CAGM.GetModel("motor_he"), CAGM.BaseMatrix(self, nil, scale))
 		if self:GetState() ~= 2 then return end
 		self.BurnoutTime = self.BurnoutTime or CurTime() + 2.5
 		if self.BurnoutTime < CurTime() then return end

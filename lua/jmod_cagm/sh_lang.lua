@@ -14,7 +14,7 @@ local Text = {
 	["cagm hint terminal"] = {"E: map. Click a point, bring a CAGM GNSS close and press upload.", "E: карта. Выберите точку, поднесите CAGM GNSS и нажмите «Загрузить»."},
 	["cagm hint radar"] = {"E: radar screen. ALT+E: power. Lock an air target, link a CAGM SARH and launch.", "E: экран радара. ALT+E: питание. Захватите воздушную цель, привяжите CAGM SARH и запускайте."},
 	["cagm hint sticker"] = {"Hold it against a vehicle and release E to stick it there. ALT+E takes it off.", "Поднесите к технике и отпустите E, чтобы закрепить. ALT+E снимает."},
-	["cagm hint launcher"] = {"E: test shot. Flares are reloaded with chemicals, chaff with aluminum. In a vehicle: jmod_cagm_countermeasures", "E: пробный отстрел. ЛТЦ заряжаются химикатами, дипольные отражатели алюминием. Из техники: jmod_cagm_countermeasures"},
+	["cagm hint launcher"] = {"E: test shot. Flares are reloaded with chemicals, chaff with aluminum. Remotely: jmod_ez_flare", "E: пробный отстрел. ЛТЦ заряжаются химикатами, дипольные отражатели алюминием. Дистанционно: jmod_ez_flare"},
 	["cagm hint motor"] = {"High-Energy motors only fit the EZ CAGM SARH.", "Высокоэнергетический мотор подходит только к EZ CAGM SARH."},
 	-- menus
 	["cagm map title"] = {"GNSS MISSION TERMINAL", "ТЕРМИНАЛ GNSS"},

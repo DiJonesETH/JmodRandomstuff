@@ -204,13 +204,16 @@ if SERVER then
 		local motor = self:GetMotor()
 		if not IsValid(motor) then return end
 		local scale = self:GetVisScale()
-		local len = motor.CAGM_HalfLength or 6
+		-- the stock motor is thicker than the module: shrink the visible model so that both share one axis
+		local stock = not motor.CAGM_HighEnergy
+		local len = (stock and 6 * .62 or motor.CAGM_HalfLength) * scale
+		if stock then motor:SetModelScale(.62 * scale, 0) end
 		-- thrust axis of JMod motors is their +Z
 		local fwd, up = self:LocalToWorld(Vector(0, 1, 0)) - self:GetPos(), self:GetUp()
 		motor:SetParent(nil)
 		motor:SetAngles(up:AngleEx(fwd))
 		local center = self:LocalToWorld(self:OBBCenter())
-		local want = center - fwd * (24 * scale + len) + up * math.max(9 - 5 * scale, 0)
+		local want = center - fwd * (24 * scale + len)
 		motor:SetPos(want)
 		motor:SetPos(want - (motor:LocalToWorld(motor:OBBCenter()) - want))
 		motor:SetParent(self)
@@ -236,6 +239,7 @@ if SERVER then
 		if IsValid(motor) then
 			if motor:GetParent() ~= self then
 				motor.CAGM_NextAttach = CurTime() + 2
+				if not motor.CAGM_HighEnergy then motor:SetModelScale(1, 0) end
 				self:SetMotor(NULL)
 			end
 

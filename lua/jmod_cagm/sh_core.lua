@@ -33,8 +33,8 @@ CAGM.THREAT_NONE, CAGM.THREAT_SEARCH, CAGM.THREAT_LOCK, CAGM.THREAT_LAUNCH = 0, 
 -- Bombs that are not listed work too, see CAGM.GetBombGeometry.
 local Y, NY, X, Z = Vector(0, 1, 0), Vector(0, -1, 0), Vector(1, 0, 0), Vector(0, 0, 1)
 CAGM.BombGeometry = {
-	ent_jack_gmod_ezbomb = {nose = Y, center = Vector(-6, 0, -3), radius = 8.3},
-	ent_jack_gmod_ezbigbomb = {nose = Y, center = Vector(0, 0, -15), radius = 13.8},
+	ent_jack_gmod_ezbomb = {nose = Y, center = Vector(-6, 8, 6.1), radius = 8.3},
+	ent_jack_gmod_ezbigbomb = {nose = Y, center = Vector(0, 15, .15), radius = 13.8},
 	ent_jack_gmod_ezsmallbomb = {nose = Y, center = Vector(-6, -12, 6), radius = 5.5},
 	ent_jack_gmod_ezhebomb = {nose = Y, center = Vector(-6, -15, 6.4), radius = 6},
 	ent_jack_gmod_ezmoab = {nose = NY, center = Vector(-6, -50, 6), radius = 18.6},

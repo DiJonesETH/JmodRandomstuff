@@ -229,13 +229,30 @@ function CAGM.GetLaunchers(ent)
 	return out
 end
 
-concommand.Add("jmod_cagm_countermeasures", function(ply)
-	if not (IsValid(ply) and ply:Alive() and ply:InVehicle()) then return end
-	if (ply.CAGM_NextCM or 0) > CurTime() then return end
+-- launchers of the vehicle the player sits in, otherwise every mounted launcher the player owns
+function CAGM.FireCountermeasures(ply, kind)
+	if not (IsValid(ply) and ply:Alive()) then return 0 end
+	if (ply.CAGM_NextCM or 0) > CurTime() then return 0 end
 	ply.CAGM_NextCM = CurTime() + .3
+	local list, fired = ply:InVehicle() and CAGM.GetLaunchers(ply) or {}, 0
 
-	for _, l in ipairs(CAGM.GetLaunchers(ply)) do
-		l:Dispense("flare")
-		l:Dispense("chaff")
+	if #list == 0 then
+		for _, l in ipairs(ents.FindByClass("ent_jack_gmod_ezcmlauncher")) do
+			if IsValid(l:GetParent()) and JMod.GetEZowner(l) == ply then list[#list + 1] = l end
+		end
 	end
-end, nil, "Fires chaff and flares from every EZ Countermeasure Launcher on the vehicle you are in.")
+
+	for _, l in ipairs(list) do
+		if kind ~= "chaff" and l:Dispense("flare") then fired = fired + 1 end
+		if kind ~= "flare" and l:Dispense("chaff") then fired = fired + 1 end
+	end
+
+	return fired
+end
+
+local function Command(ply, _, args)
+	CAGM.FireCountermeasures(ply, args and args[1])
+end
+
+concommand.Add("jmod_ez_flare", Command, nil, "Remotely fires your chaff/flare launchers. Optional argument: flare or chaff.")
+concommand.Add("jmod_cagm_countermeasures", Command, nil, "Same as jmod_ez_flare.")
