@@ -205,8 +205,16 @@ local HandReload = { -- on top of the movement of the tube
 	{.96, LeftHold, Zero}
 }
 
+-- switching on: the left hand turns the battery
+local HandSwitch = {
+	{0, LeftHold, Zero},
+	{.35, BatteryPos + Vector(0, 0, -5.4), Vector(0, -25, 0)},
+	{.65, BatteryPos + Vector(0, 0, -5.4), Vector(0, 50, 0)},
+	{1, LeftHold, Zero}
+}
+
 --[[ One frame of the first person animation, no engine calls in here.
-	s: aim, sprint, deploy (0..1), fire (seconds since the shot or nil), reload (0..1 or nil), loaded, time, move (0..1)
+	s: aim, sprint, deploy (0..1), fire (seconds since the shot or nil), reload (0..1 or nil), activate (0..1 or more, nil), loaded, time, move (0..1)
 	returns position and angle of the launcher in view space (forward, left, up) and a list of {model, position, angle} in launcher space ]]
 function CAGM.ManpadPose(s)
 	local r = s.reload
@@ -243,6 +251,14 @@ function CAGM.ManpadPose(s)
 	local hpos, hang = LeftHold, Zero
 	local twist = 0
 	local loaded = s.loaded
+
+	if s.activate and s.activate < 1 and not r then
+		hpos, hang = Track(HandSwitch, s.activate)
+		twist = Smooth((s.activate - .35) / .3) * 90
+		-- tilts a little, so that the hand can be seen
+		local tilt = math.sin(s.activate * math.pi)
+		pos, ang = pos + Vector(3, 1, 3) * tilt, ang + Vector(-5, 6, -16) * tilt
+	end
 
 	if r then
 		tpos, tang = Track(TubeReload, r)

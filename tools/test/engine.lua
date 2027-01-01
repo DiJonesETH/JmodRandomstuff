@@ -125,7 +125,7 @@ for _, n in ipairs({"SetModel", "SetSolid", "SetMoveType", "DrawShadow", "SetUse
 for _, n in ipairs({"IsPlayer", "IsNPC", "IsNextBot", "IsWorld", "IsVehicle", "IsPlayerHolding", "GetNoDraw", "IsOnFire"}) do EM[n] = function(s) return s["_" .. n] or false end end
 function EM:GetOwner() return IsValid(self._owner) and self._owner or NULL end
 function EM:SetOwner(o) self._owner = o end
-for _, n in ipairs({"SetHoldType", "SetNextPrimaryFire", "SetAnimation", "ViewPunch"}) do EM[n] = function() end end
+for _, n in ipairs({"SetHoldType", "SetNextPrimaryFire", "SetAnimation", "ViewPunch", "SetActiveWeapon"}) do EM[n] = function() end end
 function EM:StartMotionController() self._motion = true end
 function EM:WaterLevel() return 0 end
 function EM:Health() return 100 end

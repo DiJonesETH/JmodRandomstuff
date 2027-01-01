@@ -139,11 +139,13 @@ Me._IsPlayer = true
 Me.EyeAngles, Me.KeyDown = function() return Angle(-10, 40, 0) end, function(_, k) return k == IN_ATTACK2 and Me.aims or false end
 local function Frames(n) for _ = 1, n do World.time = World.time + .05 gun:GetViewModelPosition(Vector(1, 2, 3), Angle(5, 30, 0)) gun:PreDrawViewModel() gun:PostDrawViewModel() gun:DrawWorldModel() gun:DrawHUD() gun:TranslateFOV(90) gun:AdjustMouseSensitivity() end end
 gun:SetLoaded(true) gun:SetDeployStart(World.time) Frames(30)
+gun:SetActive(true) gun:SetBatteryStart(World.time) Frames(40)
 Me.aims = true Frames(20)
 assert(gun.AimFrac == 1)
 gun:SetTarget(made.ezcagm_tvir) gun:SetTrackStart(World.time) Frames(20) gun:SetLocked(true) Frames(5)
 gun:SetLoaded(false) gun:SetFireTime(World.time) Frames(20)
 gun:SetReloadStart(World.time) Frames(90)
+gun:SetDead(true) gun:SetActive(false) Frames(3)
 assert(gun.ReloadTime == CAGM.MANPAD_RELOAD, "animation and weapon disagree about the time")
 -- no jumps: nothing moves more than a few units between two frames
 local last
@@ -152,6 +154,13 @@ for i = 0, 400 do
 	local here = {p, a}
 	for _, q in ipairs(parts) do if q[1] ~= "manpad_nose" then here[#here + 1] = q[2] end end
 	if last then for k, v in ipairs(here) do assert(v:Distance(last[k]) < 3, "jump at " .. i / 400 .. " in part " .. k .. ": " .. v:Distance(last[k])) end end
+	last = here
+end
+last = nil
+for i = 0, 200 do
+	local p, _, parts = CAGM.ManpadPose({activate = i / 200, loaded = true})
+	local here = {p} for _, q in ipairs(parts) do here[#here + 1] = q[2] end
+	if last then for k, v in ipairs(here) do assert(v:Distance(last[k]) < 1, "jump while switching on") end end
 	last = here
 end
 local p0, a0 = CAGM.ManpadPose({deploy = 1}) local p1, a1 = CAGM.ManpadPose({reload = 1})

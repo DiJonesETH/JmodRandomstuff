@@ -20,6 +20,8 @@ local Text = {
 	["cagm hint ramp"] = "Hold an EZ bomb with a CAGM module against the rail to load it. Set its target, then press E on the red button to launch. ALT+E unloads.",
 	["cagm hint ramp module"] = "Mount a CAGM module on the bomb first.",
 	["cagm hint manpad"] = "Hold RMB and keep an aircraft inside the circle until the tone is fast, then press LMB. Mind the blast behind you.",
+	["cagm hint manpad off"] = "Press R to switch the launcher on. You have one minute to fire, after that it is ruined for good.",
+	["cagm hint manpad dead"] = "The battery is dead and the launcher is scrap. Press R to throw it away.",
 	["cagm hint manpad reload"] = "Put an EZ HE Rocket IR next to you or into your inventory and press R.",
 	["cagm hint smoke"] = "E or jmod_ez_smoke: fire all loaded smoke charges. Reload with chemicals.",
 	["cagm hint ircm"] = "Works on its own. E switches it on and off.",
@@ -80,6 +82,9 @@ local Text = {
 	["cagm ramp nofuel"] = "engine has no fuel",
 	["cagm ramp motor"] = "rocket motor ready",
 	["cagm ramp engine"] = "engine ready",
+	["cagm manpad off"] = "off, R: switch on",
+	["cagm manpad spinup"] = "starting",
+	["cagm manpad dead"] = "battery dead, R: throw away",
 	["cagm manpad empty"] = "empty, R: load",
 	["cagm manpad loading"] = "loading",
 	["cagm norockets"] = "no rockets",
@@ -110,7 +115,7 @@ local function Register()
 	H["ent_jack_gmod_ezcagm_sarh"] = {LangKey = "cagm hint module", Followup = "cagm hint sarh"}
 	H["ent_jack_gmod_ezrocketmotor_he"] = {LangKey = "cagm hint motor"}
 	for _, k in ipairs({"ramjet", "turbojet", "pistonengine"}) do H["ent_jack_gmod_ez" .. k] = {LangKey = "cagm hint engine mount", Followup = "cagm hint engine"} end
-	H["wep_jack_gmod_ezmanpad"] = {LangKey = "cagm hint manpad", Followup = "cagm hint manpad reload"}
+	H["wep_jack_gmod_ezmanpad"] = {LangKey = "cagm hint manpad off", Followup = "cagm hint manpad"}
 	H["ent_jack_gmod_ezcagmlauncher"] = {LangKey = "cagm hint ramp"}
 	H["ent_jack_gmod_ezrocketlauncher"] = {LangKey = "cagm hint rocketlauncher"}
 	H["ent_jack_gmod_ezrocketlauncher_v"] = {LangKey = "cagm hint rocketlauncher"}

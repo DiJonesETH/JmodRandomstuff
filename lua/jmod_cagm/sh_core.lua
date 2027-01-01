@@ -348,7 +348,7 @@ local function Recipes()
 				[R.PROPELLANT] = 100
 			},
 			category = "Weapons",
-			description = "Shoulder launcher against aircraft, comes with one rocket. Locks on by heat and fires the EZ HE Rocket IR. Load it again with the same rocket."
+			description = "Shoulder launcher against aircraft, comes with one rocket. Locks on by heat and fires the EZ HE Rocket IR. Once switched on it has to be fired within a minute or it is ruined. Load it again with the same rocket."
 		},
 		["EZ IR Terminal"] = {
 			results = "ent_jack_gmod_ezirterminal",

@@ -4,7 +4,7 @@ SWEP.PrintName = "EZ MANPAD"
 SWEP.Author = "CAGM"
 SWEP.Category = "JMod - EZ CAGM"
 SWEP.Purpose = "Shoots down aircraft with an EZ HE Rocket IR"
-SWEP.Instructions = "RMB: aim and track   LMB: launch when locked   R: load a rocket that lies within reach or is in your inventory"
+SWEP.Instructions = "R: switch on, the battery lasts one minute   RMB: aim and track   LMB: launch when locked   R when empty: load a rocket"
 SWEP.Spawnable = true
 SWEP.AdminSpawnable = true
 SWEP.EZdroppable = true
@@ -38,6 +38,10 @@ SWEP.ReachRange = 100 -- how close a rocket has to lie for loading
 SWEP.LaunchSpeed = 1200
 SWEP.Superelevation = .17 -- the tube points this much above the line of sight when it fires
 SWEP.IRCMChance = .16
+SWEP.BatteryTime = 60 -- seconds from switching on until the launcher is ruined
+SWEP.SpinUpTime = 1.5 -- seconds before the seeker works
+SWEP.WreckTime = 20 -- seconds a ruined launcher stays on the ground
+SWEP.HumSound = "snds_jack_gmod/electric_machine_low_hum_loop.wav"
 
 function SWEP:SetupDataTables()
 	self:NetworkVar("Bool", 0, "Loaded")
@@ -47,6 +51,13 @@ function SWEP:SetupDataTables()
 	self:NetworkVar("Float", 1, "ReloadStart") -- 0 = not loading
 	self:NetworkVar("Float", 2, "FireTime")
 	self:NetworkVar("Float", 3, "DeployStart")
+	self:NetworkVar("Bool", 2, "Active") -- switched on, the battery is running
+	self:NetworkVar("Bool", 3, "Dead") -- battery used up without a shot, for good
+	self:NetworkVar("Float", 4, "BatteryStart")
+end
+
+function SWEP:SeekerReady()
+	return self:GetActive() and self:GetLoaded() and CurTime() > self:GetBatteryStart() + self.SpinUpTime
 end
 
 function SWEP:Initialize()
@@ -67,14 +78,22 @@ end
 function SWEP:Deploy()
 	self:SetDeployStart(CurTime())
 	self:SetReloadStart(0)
-	if SERVER then self:DropTarget() end
+
+	if SERVER then
+		self:DropTarget()
+		self:Hum(self:GetActive())
+	end
 
 	return true
 end
 
 function SWEP:Holster()
 	self:SetReloadStart(0)
-	if SERVER then self:DropTarget() end
+
+	if SERVER then
+		self:DropTarget()
+		self:Hum(false) -- the battery goes on running
+	end
 
 	return true
 end
@@ -84,6 +103,61 @@ end
 
 if SERVER then
 	local CAGM = JMod.CAGM
+
+	---------------------------------------------------------------- battery
+	function SWEP:Hum(on)
+		if self.Humming == on then return end
+		self.Humming = on
+		if on then self:EmitSound(self.HumSound, 65, 165) else self:StopSound(self.HumSound) end
+	end
+
+	function SWEP:SwitchOn()
+		if self:GetDead() or self:GetActive() or not self:GetLoaded() then return false end
+		local start = CurTime()
+		self:SetActive(true)
+		self:SetBatteryStart(start)
+		self:EmitSound("snd_jack_metallicclick.ogg", 65, 110)
+		self:EmitSound("snds_jack_gmod/ezsentry_startup.ogg", 60, 150)
+		self:Hum(true)
+		JMod.Hint(self:GetOwner(), "cagm hint manpad")
+
+		-- a timer, because weapons that are put away or lie around do not think
+		timer.Simple(self.BatteryTime, function()
+			if IsValid(self) and self:GetActive() and self:GetBatteryStart() == start then self:Ruin() end
+		end)
+
+		return true
+	end
+
+	function SWEP:SwitchOff()
+		self:SetActive(false)
+		self:DropTarget()
+		self:Hum(false)
+	end
+
+	-- one minute without a shot: the launcher is scrap
+	function SWEP:Ruin()
+		self:SwitchOff()
+		self:SetDead(true)
+		self:SetReloadStart(0)
+		self:EmitSound("snds_jack_gmod/ezsentry_shutdown.ogg", 65, 130)
+		local ply = self:GetOwner()
+		if IsValid(ply) then JMod.Hint(ply, "cagm hint manpad dead") else self:Vanish() end
+	end
+
+	function SWEP:Vanish()
+		if self.Vanishing then return end
+		self.Vanishing = true
+		SafeRemoveEntityDelayed(self, self.WreckTime)
+	end
+
+	function SWEP:OnRemove()
+		self:Hum(false)
+	end
+
+	hook.Add("PlayerCanPickupWeapon", "CAGM_DeadManpad", function(_, wep)
+		if wep:GetClass() == "wep_jack_gmod_ezmanpad" and wep:GetDead() then return false end
+	end)
 
 	---------------------------------------------------------------- seeker
 	function SWEP:DropTarget()
@@ -143,14 +217,20 @@ if SERVER then
 		if not IsValid(ply) or self:IsReloading() then return end
 		self:SetNextPrimaryFire(now + .4)
 
+		if self:GetDead() then
+			JMod.Hint(ply, "cagm hint manpad dead")
+
+			return self:EmitSound("snd_jack_turretclick.ogg", 60, 70)
+		end
+
 		if not self:GetLoaded() then
 			JMod.Hint(ply, "cagm hint manpad reload")
 
 			return self:EmitSound("snd_jack_turretclick.ogg", 60, 100)
 		end
 
-		if not self:IsAiming() or not self:GetLocked() or not IsValid(self:GetTarget()) then
-			JMod.Hint(ply, "cagm hint manpad")
+		if not self:SeekerReady() or not self:IsAiming() or not self:GetLocked() or not IsValid(self:GetTarget()) then
+			JMod.Hint(ply, self:GetActive() and "cagm hint manpad" or "cagm hint manpad off")
 
 			return self:EmitSound("snd_jack_turretclick.ogg", 60, 120)
 		end
@@ -190,7 +270,7 @@ if SERVER then
 
 		self:SetLoaded(false)
 		self:SetFireTime(CurTime())
-		self:DropTarget()
+		self:SwitchOff() -- the next rocket brings a new battery
 		ply:SetAnimation(PLAYER_ATTACK1)
 		ply:ViewPunch(Angle(-5, math.Rand(-1, 1), 0))
 
@@ -230,7 +310,19 @@ if SERVER then
 
 	function SWEP:Reload()
 		local ply, now = self:GetOwner(), CurTime()
-		if not IsValid(ply) or self:GetLoaded() or self:IsReloading() or (self.NextReload or 0) > now or now < self:GetFireTime() + .8 then return end
+		-- called every tick while the key is down: one press does one thing
+		local held = now - (self.LastReloadKey or -1) < .2
+		self.LastReloadKey = now
+		if held or not IsValid(ply) or self:IsReloading() then return end
+
+		if self:GetDead() then
+			if ply:GetActiveWeapon() == self then ply:DropWeapon(self) end
+
+			return
+		end
+
+		if self:GetLoaded() then return self:SwitchOn() end
+		if (self.NextReload or 0) > now or now < self:GetFireTime() + .8 then return end
 		self.NextReload = now + 1
 
 		if not self:FindRocket(ply) then
@@ -274,12 +366,13 @@ if SERVER then
 
 		if (self.NextTrack or 0) > now then return end
 		self.NextTrack = now + .1
-		if self:GetLoaded() and self:IsAiming() then self:Track(ply) else self:DropTarget() end
+		if self:SeekerReady() and self:IsAiming() then self:Track(ply) else self:DropTarget() end
 	end
 
 	function SWEP:OnDrop()
 		self:SetReloadStart(0)
 		self:DropTarget()
+		if self:GetDead() then self:Vanish() end
 	end
 elseif CLIENT then
 	local CAGM = JMod.CAGM
@@ -324,6 +417,7 @@ elseif CLIENT then
 			deploy = math.Clamp((now - self:GetDeployStart()) / self.DeployTime, 0, 1),
 			fire = self:GetFireTime() > 0 and now - self:GetFireTime() or nil,
 			reload = self:IsReloading() and math.Clamp((now - self:GetReloadStart()) / self.ReloadTime, 0, 1) or nil,
+			activate = self:GetActive() and (now - self:GetBatteryStart()) / .9 or nil,
 			loaded = self:GetLoaded(),
 			time = now
 		}
@@ -379,9 +473,31 @@ elseif CLIENT then
 	function SWEP:DrawHUD()
 		local C, w, h = CAGM.Colors, ScrW(), ScrH()
 		local cx, cy = w / 2, h / 2
-		local status = self:IsReloading() and "cagm manpad loading" or self:GetLoaded() and "cagm ready" or "cagm manpad empty"
-		draw.SimpleTextOutlined(CAGM.L(status), "CAGM-Text", w - 40, h - 60, self:GetLoaded() and C.green or C.amber, TEXT_ALIGN_RIGHT, TEXT_ALIGN_BOTTOM, 1, color_black)
-		if (self.AimFrac or 0) < .9 or not self:GetLoaded() then return end
+		local left = math.max(self:GetBatteryStart() + self.BatteryTime - CurTime(), 0)
+		local status, color = "cagm manpad off", C.amber
+
+		if self:GetDead() then
+			status, color = "cagm manpad dead", C.red
+		elseif self:IsReloading() then
+			status = "cagm manpad loading"
+		elseif not self:GetLoaded() then
+			status = "cagm manpad empty"
+		elseif self:GetActive() then
+			status, color = self:SeekerReady() and "cagm ready" or "cagm manpad spinup", left > 15 and C.green or C.red
+		end
+
+		draw.SimpleTextOutlined(CAGM.L(status), "CAGM-Text", w - 40, h - 60, color, TEXT_ALIGN_RIGHT, TEXT_ALIGN_BOTTOM, 1, color_black)
+
+		if self:GetActive() then
+			-- what is left of the battery
+			surface.SetDrawColor(0, 0, 0, 150)
+			surface.DrawRect(w - 190, h - 54, 150, 8)
+			surface.SetDrawColor(color)
+			surface.DrawRect(w - 190, h - 54, 150 * left / self.BatteryTime, 8)
+			draw.SimpleTextOutlined(math.ceil(left), "CAGM-Menu", w - 198, h - 50, color, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER, 1, color_black)
+		end
+
+		if (self.AimFrac or 0) < .9 or not self:SeekerReady() then return end
 		-- the cone in which the seeker picks up targets
 		local fov = math.rad(math.max(LocalPlayer():GetFOV(), 10)) / 2
 		local r = math.tan(math.rad(self.SearchCone)) / math.tan(fov) * w / 2

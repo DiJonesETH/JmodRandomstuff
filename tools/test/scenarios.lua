@@ -1041,7 +1041,7 @@ Scenario("CAGM ramp works with the TV-IR and SARH terminals", function()
 	return hit and best < 300, string.format("car %.0f u, plane %.0f u", miss, best)
 end)
 
-local function Shooter()
+local function Shooter(off)
 	local ply = ents.Create("player")
 	ply:SetPos(Vector(0, 0, 0)) ply._IsPlayer = true ply.keys = {}
 	ply.GetShootPos = function(p) return p:GetPos() + Vector(0, 0, 64) end
@@ -1052,6 +1052,9 @@ local function Shooter()
 	ply.OnGround = function() return true end
 	local w = ents.Create("wep_jack_gmod_ezmanpad")
 	w:SetOwner(ply) w:Spawn() w:Deploy()
+	ply.GetActiveWeapon = function() return w end
+	ply.DropWeapon = function(_, x) x:SetOwner(nil) x:OnDrop() end
+	if not off then w:Reload() assert(w:GetActive(), "R does not switch it on") end
 	return ply, w
 end
 
@@ -1110,7 +1113,7 @@ Scenario("MANPAD ignores what it is not made for", function()
 end)
 
 Scenario("MANPAD is loaded with a rocket", function()
-	local ply, w = Shooter()
+	local ply, w = Shooter(true)
 	w:SetLoaded(false)
 	Run(2)
 	w:Reload() assert(not w:IsReloading(), "loads out of nothing")
@@ -1124,6 +1127,7 @@ Scenario("MANPAD is loaded with a rocket", function()
 	w:Holster() Run(4) assert(IsValid(near) and not w:GetLoaded(), "put away and loaded anyway")
 	w:Deploy() Run(1.1) w:Reload() Run(w.ReloadTime + .2)
 	assert(w:GetLoaded() and not w:IsReloading() and not IsValid(near) and IsValid(far) and IsValid(wrong))
+	assert(not w:GetActive(), "is on right after loading")
 	-- from the inventory
 	w:SetLoaded(false)
 	local stored = Rocket(Vector(0, 0, 0))
@@ -1134,4 +1138,51 @@ Scenario("MANPAD is loaded with a rocket", function()
 	JMod.IsEntContained = contained
 	assert(w:GetLoaded() and not IsValid(stored), "inventory")
 	return true, "from the ground and from the inventory"
+end)
+
+Scenario("MANPAD is off at first and dies after a minute", function()
+	local ply, w = Shooter(true)
+	local t = MakeTarget(Vector(6000, 0, 2500), Vector())
+	local function Follow() AimAt(ply, t) end
+	ply.keys[IN_ATTACK2] = true
+	Run(4, Follow)
+	assert(not w:GetActive() and not w.Humming and not IsValid(w:GetTarget()), "works without being switched on")
+	w:PrimaryAttack() assert(w:GetLoaded())
+	w:Reload()
+	assert(w:GetActive() and w.Humming, "no hum")
+	Run(1, Follow) assert(not IsValid(w:GetTarget()), "no spin-up")
+	Run(3, Follow) assert(w:GetLocked())
+	-- put away: silent, but the clock is running
+	w:Holster() assert(not w.Humming) Run(20)
+	w:Deploy() assert(w.Humming and w:GetActive())
+	Run(35.5, Follow) assert(w:GetActive() and w:GetLocked(), "died too early")
+	Run(1, Follow)
+	assert(w:GetDead() and not w:GetActive() and not w.Humming and not w:GetLocked(), "still alive")
+	w:PrimaryAttack() assert(#ents.FindByClass("ent_jack_gmod_ezherocket_ir") == 0, "fired with a dead battery")
+	Run(30) assert(IsValid(w), "vanished out of the hands")
+	w:Reload()
+	assert(not IsValid(w:GetOwner()) and not w:GetActive(), "was not thrown away")
+	assert(hook.Run("PlayerCanPickupWeapon", ply, w) == false, "can be picked up")
+	Run(19.5) assert(IsValid(w), "gone too early")
+	Run(1) assert(not IsValid(w), "still lies there")
+
+	-- dropped while running: dies on the ground. a working one may be picked up
+	local p2, w2 = Shooter()
+	p2:DropWeapon(w2)
+	Run(30) assert(IsValid(w2) and hook.Run("PlayerCanPickupWeapon", p2, w2) == nil)
+	Run(31) assert(w2:GetDead()) Run(20) assert(not IsValid(w2))
+
+	-- a shot in time saves it, and the old timer must not kill the next rocket
+	local p3, w3 = Shooter()
+	p3.keys[IN_ATTACK2] = true
+	Run(4, function() AimAt(p3, t) end)
+	w3:PrimaryAttack() assert(not w3:GetLoaded() and not w3:GetActive() and not w3.Humming, "no shot")
+	for _, k in ipairs(ents.FindByClass("ent_jack_gmod_ezherocket_ir")) do k.Detonate = function(x) x:Remove() end end
+	Run(30) w3:SetLoaded(true) w3:Reload() assert(w3:GetActive())
+	Run(40) assert(w3:GetActive() and not w3:GetDead(), "killed by the first battery")
+	-- holding the key does one thing only
+	local _, w4 = Shooter(true)
+	for _ = 1, 100 do w4:Reload() StepWorld() end
+	assert(w4:GetActive() and IsValid(w4:GetOwner()))
+	return true, "hum, 60 s, no pick up, gone after 20 s"
 end)
