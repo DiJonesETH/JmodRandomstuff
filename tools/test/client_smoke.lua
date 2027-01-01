@@ -69,11 +69,35 @@ for _, p in ipairs(Panels) do if rawget(p, "Mode") then map = p end end
 for _ = 1, 40 do map:Think() map:Paint(700, 700) end -- terrain mode is on after clicking both buttons
 assert(map.Grid and map.Grid.row == map.Grid.n, "height grid is not finished")
 map.Mode = "sat"
-map:Changed()
-World.time = World.time + 1
 map:Think()
 hook._h.PreRender.CAGM_Map()
 map:Paint(700, 700)
+assert(Drawn.shots == 1 and Drawn.view.ortho.right == 8000, "picture does not show the whole map")
+-- RMB moves the map, also when the cursor leaves the panel. the picture is not taken again
+local function Drag(m)
+	m.Half = 2000 m:SetView(0, 0) m:Paint(700, 700)
+	local sx, sy = m:ToScreen(500, 500)
+	Mouse.x, Mouse.y, Mouse.down = 300, 300, MOUSE_RIGHT m:Think()
+	m.IsHovered = function() return false end
+	for i = 1, 10 do Mouse.x, Mouse.y = 300 + i * 10, 300 - i * 5 World.time = World.time + .2 m:Think() hook._h.PreRender.CAGM_Map() m:Paint(700, 700) end
+	local ex, ey = m:ToScreen(500, 500)
+	assert(math.abs(ex - sx - 100) < .01 and math.abs(ey - sy + 50) < .01, "map does not follow the mouse")
+	Mouse.down = false m:Think() Mouse.x = 900 m:Think()
+	assert(m:ToScreen(500, 500) == ex, "moves without the button")
+	Mouse.down = MOUSE_RIGHT m:Think() Mouse.x = 950 m:Think()
+	assert(m:ToScreen(500, 500) == ex, "drag started outside of the map")
+	Mouse.down = false m:Think() m.IsHovered = nil
+	assert(Drawn.shots == 1, "picture taken again: " .. Drawn.shots)
+end
+Drag(map)
+map:OnMouseWheeled(1) World.time = World.time + 100 map:Think() hook._h.PreRender.CAGM_Map()
+assert(Drawn.shots == 1)
+-- the height map: old one stays until the new one is complete
+map.Mode = "topo" map:SetView(1000, 0) World.time = World.time + 1 map:Think()
+assert(map.Grid.row == map.Grid.n and map.NextGrid, "height map disappears")
+for _ = 1, 30 do map:Think() map:Paint(700, 700) end
+assert(map.Grid.x == 1000 and not map.NextGrid)
+map.Mode = "sat"
 -- screen <-> world has to round trip
 local wx, wy = map:ToWorld(map:ToScreen(1234, -567))
 assert(math.abs(wx - 1234) < .01 and math.abs(wy + 567) < .01)
@@ -128,14 +152,20 @@ N.queue = {pt, 100}
 for i = 1, 100 do for _, v in ipairs({7000 + i, "Unit " .. i, i % 9 == 0, i % 2 == 0, i * 100, -i * 50, 300, 500, 0, 0}) do N.queue[#N.queue + 1] = v end end
 N.handlers.CAGM_Contacts()
 local pmap
-for _, p in ipairs(Panels) do if rawget(p, "Shot") or rawget(p, "Half") and rawget(p, "ToWorld") and not p.removed then pmap = p end end
-pmap:PerformLayout(700, 700) World.time = World.time + 1 pmap:Think() hook._h.PreRender.CAGM_Map() pmap:Paint(700, 700)
+for _, p in ipairs(Panels) do if rawget(p, "Half") and rawget(p, "ToWorld") and not p.removed then pmap = p end end
+pmap:PerformLayout(700, 700) pmap:Paint(700, 700)
 assert(pmap.Half == 16000, "does not start with the whole map")
-local px, py = pmap:ToScreen(Vector(1234, -567, 0)) local qx, qy = pmap:ToWorld(px, py)
+Drag(pmap)
+-- five minutes later there is a new picture, one
+World.time = World.time + 301
+for _ = 1, 5 do pmap:Think() hook._h.PreRender.CAGM_Map() pmap:Paint(700, 700) World.time = World.time + .1 end
+assert(Drawn.shots == 2, "pictures after five minutes: " .. Drawn.shots)
+pmap.Half = 16000 pmap:SetView(0, 0)
+local px, py = pmap:ToScreen(1234, -567) local qx, qy = pmap:ToWorld(px, py)
 assert(math.abs(qx - 1234) < .01 and math.abs(qy + 567) < .01)
 -- a click locks what is drawn there
 -- (an entity the client knows is drawn where it really is, not where the message said)
-pmap.CursorPos = function() return pmap:ToScreen(made.ezcagm_tvir:LocalToWorld(made.ezcagm_tvir:OBBCenter())) end
+pmap.CursorPos = function() local p = made.ezcagm_tvir:LocalToWorld(made.ezcagm_tvir:OBBCenter()) return pmap:ToScreen(p.x, p.y) end
 local before = #N.sent
 function Entity(i) return i == 7050 and made.ezcagm_tvir or NULL end
 pmap:OnMousePressed(MOUSE_LEFT)

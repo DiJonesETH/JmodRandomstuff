@@ -51,7 +51,7 @@ Copy the repository into `garrysmod/addons/`. JMod is required, WireMod is optio
 
 On a bigger bomb the power drops with the third power of the overload: the EZ Big Bomb leaves 30 % of a turbojet and 4 % of the piston engine. The power that is left is written on the engine. The ramjet also slows down to its speed in a dive, the other two only push. While the rocket motor of a module burns, engines do not interfere.
 
-**GNSS.** Open the terminal (E), pick a point on the map with the left button, bring a module closer than 4 meters and press UPLOAD COORDINATES. The wheel zooms, the right button pans the map. SATELLITE shows a real top view of the map, TERRAIN draws a height map. Coordinates can also be typed in.
+**GNSS.** Open the terminal (E), pick a point on the map with the left button, bring a module closer than 4 meters and press UPLOAD COORDINATES. The wheel zooms, the right button pans the map. SATELLITE shows a real top view of the map that is taken again every 5 minutes, TERRAIN draws a height map. Coordinates can also be typed in.
 
 **TV/IR.** Finds its target by itself after the drop: vehicles (LVS, simfphys, Glide, WAC, engine vehicles), NPCs, NextBots and players. The owner, their friends, friendly NPCs and the carrier are excluded.
 

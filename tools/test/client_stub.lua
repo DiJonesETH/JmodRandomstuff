@@ -18,8 +18,8 @@ surface = only("CreateFont PlaySound SetMaterial DrawTexturedRect", {
 })
 local function text(t, f, x, y, c) assert(t ~= nil and f and type(x) == "number" and type(y) == "number" and (c == nil or type(c) == "table"), "bad text call") Drawn.texts = Drawn.texts + 1 end
 draw = only("RoundedBox", {SimpleText = text, SimpleTextOutlined = text, DrawText = text})
-render = only("SetModelLighting SetBlend SetMaterial DrawSprite PushRenderTarget PopRenderTarget Clear FogMode", {ComputeLighting = function() return Vector(.5, .5, .5) end, GetViewSetup = function() return {fov = 106, origin = Vector(100, 0, 0)} end, SuppressEngineLighting = function() end, MaterialOverride = function() end,
-	RenderView = function(v) if v.ortho then Drawn.view = v else assert(v.fov) Drawn.tv = v for _, h in pairs(hook._h.PreDrawOpaqueRenderables) do h() end for _, h in pairs(hook._h.PostDrawOpaqueRenderables) do h() end end end})
+render = only("SetModelLighting SetBlend SetMaterial DrawSprite PushRenderTarget PopRenderTarget Clear FogMode", {ComputeLighting =  function() return Vector(.5, .5, .5) end, GetViewSetup = function() return {fov = 106, origin = Vector(100, 0, 0)} end, SuppressEngineLighting = function() end, MaterialOverride = function() end,
+	RenderView = function(v) if v.ortho then Drawn.view = v Drawn.shots = (Drawn.shots or 0) + 1 else assert(v.fov) Drawn.tv = v for _, h in pairs(hook._h.PreDrawOpaqueRenderables) do h() end for _, h in pairs(hook._h.PostDrawOpaqueRenderables) do h() end end end})
 cam = only("Start3D2D End3D2D", {PushModelMatrix = function(m) assert(m and m.t) Drawn.pushed = (Drawn.pushed or 0) + 1 end, PopModelMatrix = function() Drawn.pushed = Drawn.pushed - 1 end})
 vgui = {}
 function Material(n) return {name = n} end
@@ -42,7 +42,8 @@ math.ApproachAngle = math.Approach
 function math.NormalizeAngle(a) return (a + 180) % 360 - 180 end
 function LerpAngle(f, a, b) return Angle(a.p + (b.p - a.p) * f, a.y + (b.y - a.y) * f, 0) end
 getmetatable(Angle()).Normalize = function() end
-input = {IsKeyDown = function() return false end}
+Mouse = {x = 300, y = 300, down = false}
+input = {IsKeyDown = function() return false end, IsMouseDown = function(b) return Mouse.down == b end, GetCursorPos = function() return Mouse.x, Mouse.y end}
 KEY_A, KEY_D, KEY_S, KEY_W = 1, 2, 3, 4
 function Entity() return NULL end
 
@@ -74,7 +75,7 @@ function EM:GetPlayerColor() return Vector() end
 Panels = {}
 local PM = {} 
 -- fields that the menus keep on panels are nil until they are set, everything else is a method
-local State = {} for w in ("removed closed on val Size OX OY X Y Half Mode Dirty Shot Grid Drag Range Mods Sel Label Col NextList NextBeat OnThink DoClick First"):gmatch("%S+") do State[w] = true end
+local State = {} for w in ("removed closed on val Size OX OY X Y Half Mode Dirty Shot Grid Drag Range Mods Sel Label Col NextList NextBeat OnThink DoClick First ViewX ViewY DragFrom NextGrid OnViewChanged"):gmatch("%S+") do State[w] = true end
 PM.__index = function(t, k) if State[k] then return nil end return PM["_" .. k] or function() end end
 function PM._IsValid(s) return not s.removed end
 function PM._GetWide(s) return s.w end

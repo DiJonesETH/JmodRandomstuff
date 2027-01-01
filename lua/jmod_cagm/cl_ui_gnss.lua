@@ -1,8 +1,10 @@
 -- the map of the GNSS terminal
 local CAGM = JMod.CAGM
-local RT_SIZE = 1024
+local RT_SIZE = 2048 -- the whole map has to fit into one picture
+local SHOT_LIFE = 300 -- seconds until it is taken again
 local RT, RTMat
-local Pending -- {x, y, half, z}: capture requested by the menu, taken on the next frame
+local Pending -- {x, y, half, z, depth}: capture requested by a menu, taken on the next frame
+local Shot -- {x, y, half, time}: what the picture shows
 local Capturing = false
 
 ---------------------------------------------------------------- satellite picture
@@ -44,17 +46,95 @@ hook.Add("PreRender", "CAGM_Map", function()
 
 	render.PopRenderTarget()
 	Capturing = false
+	-- a failed one is not tried again before its time either, that would be an error in every frame
+	Shot = {x = p.x, y = p.y, half = p.half, time = RealTime()}
 	if not ok then ErrorNoHalt("[CAGM] map capture failed: " .. tostring(err) .. "\n") end
 end)
 
--- used by the phased array terminal too, there is one picture at a time
-function CAGM.RequestMapShot(x, y, half, mins, maxs)
+-- All map terminals share one picture of the whole map. Menus call this while they are open, moving and zooming
+-- only changes how the picture is drawn.
+function CAGM.KeepMapShot(mins, maxs)
+	if Pending or Shot and RealTime() - Shot.time < SHOT_LIFE then return end
 	GetRT()
-	Pending = {x = x, y = y, half = half, z = maxs.z + 64, depth = maxs.z - mins.z + 256}
+
+	Pending = {
+		x = (mins.x + maxs.x) / 2, y = (mins.y + maxs.y) / 2,
+		half = math.max(maxs.x - mins.x, maxs.y - mins.y) / 2,
+		z = maxs.z + 64, depth = maxs.z - mins.z + 256
+	}
 end
 
-function CAGM.GetMapMaterial()
-	return select(2, GetRT())
+-- map: panel with ToScreen. returns false while there is no picture yet
+function CAGM.DrawMapShot(map, r, g, b)
+	if not Shot then return false end
+	local x0, y0 = map:ToScreen(Shot.x - Shot.half, Shot.y + Shot.half)
+	local x1, y1 = map:ToScreen(Shot.x + Shot.half, Shot.y - Shot.half)
+	surface.SetDrawColor(r, g, b)
+	surface.SetMaterial(RTMat)
+	surface.DrawTexturedRect(x0, y0, x1 - x0, y1 - y0)
+
+	return true
+end
+
+-- the content of render targets is lost when the resolution changes
+hook.Add("OnScreenSizeChanged", "CAGM_Map", function() Shot = nil end)
+
+-- Moving and zooming for every panel that shows a map. Needs: mins, maxs, maxHalf, minHalf
+function CAGM.MakeMapPanel(map, mins, maxs, minHalf, maxHalf)
+	map.OX, map.OY, map.Size = 0, 0, 1
+
+	function map:ToScreen(x, y)
+		local k = self.Size / (self.Half * 2)
+
+		return self.OX + (x - self.ViewX + self.Half) * k, self.OY + (self.ViewY + self.Half - y) * k
+	end
+
+	function map:ToWorld(px, py)
+		local k = self.Half * 2 / self.Size
+
+		return self.ViewX - self.Half + (px - self.OX) * k, self.ViewY + self.Half - (py - self.OY) * k
+	end
+
+	function map:SetView(x, y)
+		self.ViewX, self.ViewY = math.Clamp(x, mins.x, maxs.x), math.Clamp(y, mins.y, maxs.y)
+		if self.OnViewChanged then self:OnViewChanged() end
+	end
+
+	function map:PerformLayout(w, h)
+		self.Size = math.max(math.min(w, h), 1)
+		self.OX, self.OY = (w - self.Size) / 2, (h - self.Size) / 2
+	end
+
+	function map:OnMouseWheeled(delta)
+		-- zoom around the cursor
+		local mx, my = self:CursorPos()
+		local wx, wy = self:ToWorld(mx, my)
+		self.Half = math.Clamp(self.Half * (delta > 0 and .8 or 1.25), minHalf, maxHalf)
+		local nx, ny = self:ToWorld(mx, my)
+		self:SetView(self.ViewX + wx - nx, self.ViewY + wy - ny)
+
+		return true
+	end
+
+	-- The mouse is read directly: it does not matter which panel gets the events or keeps the cursor.
+	-- Call it in every frame.
+	function map:DragView()
+		if not input.IsMouseDown(MOUSE_RIGHT) then
+			self.DragFrom = nil
+
+			return
+		end
+
+		local mx, my = input.GetCursorPos()
+		local from = self.DragFrom
+		if not from and not self:IsHovered() then return end
+		self.DragFrom = {mx, my}
+
+		if from and (mx ~= from[1] or my ~= from[2]) then
+			local k = self.Half * 2 / self.Size
+			self:SetView(self.ViewX - (mx - from[1]) * k, self.ViewY + (my - from[2]) * k)
+		end
+	end
 end
 
 local function NoFog()
@@ -124,96 +204,55 @@ local function OpenMap(ent, mins, maxs)
 	local maxHalf = math.max(maxs.x - mins.x, maxs.y - mins.y) / 2
 	local pos = ent:GetPos()
 	-- view: center and half size in units
-	map.X, map.Y, map.Half = pos.x, pos.y, math.min(4096, maxHalf)
+	map.ViewX, map.ViewY, map.Half = pos.x, pos.y, math.min(4096, maxHalf)
+	CAGM.MakeMapPanel(map, mins, maxs, 128, maxHalf)
 	map.Mode = "sat"
 	map.Size, map.OX, map.OY = 1, 0, 0 -- real values arrive with the first layout
 	map.Dirty = 0
 
-	function map:ToScreen(x, y)
-		local k = self.Size / (self.Half * 2)
-
-		return self.OX + (x - self.X + self.Half) * k, self.OY + (self.Y + self.Half - y) * k
-	end
-
-	function map:ToWorld(px, py)
-		local k = self.Half * 2 / self.Size
-
-		return self.X - self.Half + (px - self.OX) * k, self.Y + self.Half - (py - self.OY) * k
-	end
-
-	function map:PerformLayout(w, h)
-		self.Size = math.min(w, h)
-		self.OX, self.OY = (w - self.Size) / 2, (h - self.Size) / 2
-		self:Changed()
-	end
-
-	-- the picture is retaken shortly after the view stops moving
-	function map:Changed()
-		self.X = math.Clamp(self.X, mins.x, maxs.x)
-		self.Y = math.Clamp(self.Y, mins.y, maxs.y)
+	-- the height map follows the view, a new one is traced once it rests. the old one is shown until then
+	function map:OnViewChanged()
 		self.Dirty = SysTime() + .12
-		self.Grid = nil
 	end
 
 	function map:Think()
-		if self.Dirty and SysTime() > self.Dirty then
+		CAGM.KeepMapShot(mins, maxs)
+		self:DragView()
+		if self.Mode ~= "topo" then return end
+		local N = 96
+
+		if not self.Grid or self.Dirty and SysTime() > self.Dirty then
 			self.Dirty = nil
-
-			if self.Mode == "sat" then
-				self.Shot = {x = self.X, y = self.Y, half = self.Half}
-				Pending = {x = self.X, y = self.Y, half = self.Half, z = maxs.z + 64, depth = maxs.z - mins.z + 256}
-			end
+			self.NextGrid = {n = N, row = 0, x = self.ViewX, y = self.ViewY, half = self.Half, lo = 1e9, hi = -1e9}
+			self.Grid = self.Grid or self.NextGrid
 		end
 
-		-- terrain mode: trace a few rows of the height grid every frame
-		if self.Mode == "topo" then
-			local N = 96
+		local g = self.NextGrid
+		if not g then return end
 
-			if not self.Grid then self.Grid = {n = N, row = 0, x = self.X, y = self.Y, half = self.Half, lo = 1e9, hi = -1e9} end
-			local g = self.Grid
+		-- a few rows in every frame
+		for _ = 1, 4 do
+			local row = {}
 
-			for _ = 1, 4 do
-				if g.row >= N then break end
-				local row = {}
+			for i = 1, N do
+				local x = g.x - g.half + (i - .5) * g.half * 2 / N
+				local y = g.y + g.half - (g.row + .5) * g.half * 2 / N
+				local z = GroundAt(x, y, mins, maxs)
 
-				for i = 1, N do
-					local x = g.x - g.half + (i - .5) * g.half * 2 / N
-					local y = g.y + g.half - (g.row + .5) * g.half * 2 / N
-					local z = GroundAt(x, y, mins, maxs)
-
-					if z then
-						row[i] = z
-						g.lo, g.hi = math.min(g.lo, z), math.max(g.hi, z)
-					end
+				if z then
+					row[i] = z
+					g.lo, g.hi = math.min(g.lo, z), math.max(g.hi, z)
 				end
+			end
 
-				g.row = g.row + 1
-				g[g.row] = row
+			g.row = g.row + 1
+			g[g.row] = row
+
+			if g.row >= N then
+				self.Grid, self.NextGrid = g, nil
+				break
 			end
 		end
-
-		if self.Drag then
-			local mx, my = self:CursorPos()
-			local k = self.Half * 2 / self.Size
-
-			if mx ~= self.Drag[1] or my ~= self.Drag[2] then
-				self.X, self.Y = self.X - (mx - self.Drag[1]) * k, self.Y + (my - self.Drag[2]) * k
-				self.Drag = {mx, my}
-				self:Changed()
-			end
-		end
-	end
-
-	function map:OnMouseWheeled(delta)
-		-- zoom around the cursor
-		local mx, my = self:CursorPos()
-		local wx, wy = self:ToWorld(mx, my)
-		self.Half = math.Clamp(self.Half * (delta > 0 and .8 or 1.25), 128, maxHalf)
-		local nx, ny = self:ToWorld(mx, my)
-		self.X, self.Y = self.X + wx - nx, self.Y + wy - ny
-		self:Changed()
-
-		return true
 	end
 
 	function map:OnMousePressed(code)
@@ -222,15 +261,7 @@ local function OpenMap(ent, mins, maxs)
 			local z = GroundAt(x, y, mins, maxs)
 			if not z then return surface.PlaySound("snds_jack_gmod/ez_gui/miss.ogg") end
 			CAGM.SendCmd(ent, CMD.SET_TARGET, Vector(x, y, z))
-		else
-			self.Drag = {self:CursorPos()}
-			self:MouseCapture(true)
 		end
-	end
-
-	function map:OnMouseReleased()
-		self.Drag = nil
-		self:MouseCapture(false)
 	end
 
 	function map:Marker(x, y, col, text, size)
@@ -247,16 +278,12 @@ local function OpenMap(ent, mins, maxs)
 		surface.DrawRect(0, 0, w, h)
 		local k = self.Size / (self.Half * 2)
 
-		if self.Mode == "sat" and self.Shot and RTMat then
-			-- the last shot follows pan and zoom until the new one is ready
-			local s = self.Shot
-			local x0, y0 = self:ToScreen(s.x - s.half, s.y + s.half)
-			surface.SetDrawColor(255, 255, 255)
-			surface.SetMaterial(RTMat)
-			surface.DrawTexturedRect(x0, y0, s.half * 2 * k, s.half * 2 * k)
+		if self.Mode == "sat" then
+			CAGM.DrawMapShot(self, 255, 255, 255)
 		elseif self.Mode == "topo" and self.Grid then
 			local g = self.Grid
-			local cell = self.Size / g.n
+			local cell = g.half * 2 / g.n * k
+			local gx, gy = self:ToScreen(g.x - g.half, g.y + g.half)
 			local span = math.max(g.hi - g.lo, 1)
 
 			for r = 1, g.row do
@@ -271,7 +298,7 @@ local function OpenMap(ent, mins, maxs)
 						local ref = up and up[i - 1] or z
 						local shade = math.Clamp(1 + (z - ref) / (g.half * 4 / g.n), .55, 1.45)
 						surface.SetDrawColor(math.min(cr * shade, 255), math.min(cg * shade, 255), math.min(cb * shade, 255))
-						surface.DrawRect(self.OX + (i - 1) * cell, self.OY + (r - 1) * cell, math.ceil(cell), math.ceil(cell))
+						surface.DrawRect(gx + (i - 1) * cell, gy + (r - 1) * cell, math.ceil(cell), math.ceil(cell))
 					end
 				end
 			end
@@ -282,13 +309,13 @@ local function OpenMap(ent, mins, maxs)
 		while self.Half * 2 / step > 9 do step = step * 2 end
 		surface.SetDrawColor(140, 230, 160, 40)
 
-		for x = math.ceil((self.X - self.Half) / step) * step, self.X + self.Half, step do
+		for x = math.ceil((self.ViewX - self.Half) / step) * step, self.ViewX + self.Half, step do
 			local sx = self:ToScreen(x, 0)
 			surface.DrawRect(sx, self.OY, 1, self.Size)
 			draw.SimpleText(x, "CAGM-Small", sx + 3, self.OY + 2, Color(170, 230, 180, 150))
 		end
 
-		for y = math.ceil((self.Y - self.Half) / step) * step, self.Y + self.Half, step do
+		for y = math.ceil((self.ViewY - self.Half) / step) * step, self.ViewY + self.Half, step do
 			local _, sy = self:ToScreen(0, y)
 			surface.DrawRect(self.OX, sy, self.Size, 1)
 			draw.SimpleText(y, "CAGM-Small", self.OX + 3, sy + 2, Color(170, 230, 180, 150))
@@ -331,7 +358,6 @@ local function OpenMap(ent, mins, maxs)
 	for i, m in ipairs({"sat", "topo"}) do
 		local b = CAGM.MakeButton(modes, CAGM.L("cagm " .. m), nil, function()
 			map.Mode = m
-			map:Changed()
 		end)
 
 		b:Dock(i == 1 and LEFT or FILL)
@@ -345,8 +371,7 @@ local function OpenMap(ent, mins, maxs)
 
 	local center = CAGM.MakeButton(side, CAGM.L("cagm center"), C.blue, function()
 		local p = ent:GetPos()
-		map.X, map.Y = p.x, p.y
-		map:Changed()
+		map:SetView(p.x, p.y)
 	end)
 
 	center:Dock(TOP)
