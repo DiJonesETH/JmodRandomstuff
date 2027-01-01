@@ -40,7 +40,8 @@ CAGM.DecalRects = {
 	piston = {.5, .375, .5, .0625, "decals2"},
 	turbojet = {0, .4375, .5, .0625, "decals2"},
 	launcher = {.5, .4375, .5, .0625, "decals2"},
-	manpad = {0, .5, .5, .0625, "decals2"}
+	manpad = {0, .5, .5, .0625, "decals2"},
+	phased = {.5, .5, .5, .125, "decals2"}
 }
 
 ---------------------------------------------------------------- builder
@@ -69,11 +70,12 @@ end
 function B:tri(mat, a, b, c, na, nb, nc, uva, uvb, uvc)
 	local fn = norm(cross(sub(b, a), sub(c, a)))
 	na, nb, nc = na or fn, nb or fn, nc or fn
+	local size = self.tex or TEX_SCALE -- big things need a coarser pattern
 	local function uv(p)
 		local x, y, z = abs(fn[1]), abs(fn[2]), abs(fn[3])
-		if z >= x and z >= y then return {p[1] / TEX_SCALE, p[2] / TEX_SCALE} end
-		if y >= x then return {p[1] / TEX_SCALE, -p[3] / TEX_SCALE} end
-		return {p[2] / TEX_SCALE, -p[3] / TEX_SCALE}
+		if z >= x and z >= y then return {p[1] / size, p[2] / size} end
+		if y >= x then return {p[1] / size, -p[3] / size} end
+		return {p[2] / size, -p[3] / size}
 	end
 	local l = self:list(mat)
 	l[#l + 1] = {a, na, uva or uv(a)}
@@ -801,6 +803,111 @@ local function Console(b, paint, label)
 	b:decal("bezel", {c[1] - .02, c[2], c[3]}, {0, S.w / 2 + 1.4, 0}, {up[1] * (S.h / 2 + 1.1), 0, up[3] * (S.h / 2 + 1.1)})
 	local visor = {c[1] + up[1] * (S.h / 2 + 1), c[3] + up[3] * (S.h / 2 + 1)}
 	b:box("metal_dark", visor[1] - 1.5, -13.6, visor[2], visor[1] + 3.6, 13.6, visor[2] + .6)
+end
+
+---------------------------------------------------------------- phased array radar
+-- 315 units in every direction. The walls lean inwards, each one carries a round antenna
+CAGM.Models.phased_station = function()
+	local b = NewBuilder()
+	b.tex = 110
+	local h, t, cut, roof = 157.5, 72, 20, 146
+	local function W(z) return h + (t - h) * (z + h) / (2 * h) end -- half width at height z
+	-- eight sided rings, the corners are cut off
+	local function Ring(z, grow)
+		local w = W(z) + (grow or 0)
+		local c = cut * w / h
+		return {V(w, -w + c, z), V(w, w - c, z), V(w - c, w, z), V(-w + c, w, z), V(-w, w - c, z), V(-w, -w + c, z), V(-w + c, -w, z), V(w - c, -w, z)}
+	end
+	local function Band(mat, z0, z1, g0, g1)
+		local r, s = Ring(z0, g0), Ring(z1, g1 or g0)
+		for i = 1, 8 do
+			local k = i % 8 + 1
+			b:quad(mat, r[i], r[k], s[k], s[i])
+		end
+	end
+	local function Lid(mat, z, grow)
+		local r = Ring(z, grow)
+		for i = 2, 7 do b:tri(mat, r[1], r[i], r[i + 1]) end
+	end
+	-- plinth, walls in courses with seams, parapet with a warning band
+	Band("metal_dark", -h, -h + 9, 0)
+	Lid("metal_dark", -h + 9, 0)
+	local courses = 7
+	for i = 0, courses - 1 do
+		local z0 = -h + 9 + (roof - 14 + h - 9) * i / courses
+		local z1 = -h + 9 + (roof - 14 + h - 9) * (i + 1) / courses
+		Band("paint_tan", z0, z1 - 1.2, -2.5)
+		Band("metal_dark", z1 - 1.2, z1, -3.2)
+	end
+	Band("paint_red", roof - 14, roof, -1)
+	Lid("metal_dark", roof, -1)
+	-- antennas: frame n = out of the wall, r = to the right, u = up along the slope
+	local slope = math.atan2(h - t, 2 * h)
+	for side = 0, 3 do
+		local a = side * pi / 2
+		local ca, sa = math.floor(cos(a) + .5), math.floor(sin(a) + .5)
+		local n = V(ca * cos(slope), sa * cos(slope), sin(slope))
+		local r = V(-sa, ca, 0)
+		local u = V(-ca * sin(slope), -sa * sin(slope), cos(slope))
+		local z = -22
+		local o = V(ca * (W(z) - 2.5), sa * (W(z) - 2.5), z)
+		local function P(x, y, d) return V(o[1] + r[1] * x + u[1] * y + n[1] * d, o[2] + r[2] * x + u[2] * y + n[2] * d, o[3] + r[3] * x + u[3] * y + n[3] * d) end
+		local segs, R = 44, 88
+		for i = 0, segs - 1 do
+			local t0, t1 = 2 * pi * i / segs, 2 * pi * (i + 1) / segs
+			local function C(rad, ang, d) return P(cos(ang) * rad, sin(ang) * rad, d) end
+			-- outer collar, its rim, recessed face
+			b:quad("paint_olive", C(R + 9, t0, 0), C(R + 9, t1, 0), C(R + 5, t1, 6), C(R + 5, t0, 6))
+			b:quad("paint_olive", C(R + 5, t0, 6), C(R + 5, t1, 6), C(R, t1, 6), C(R, t0, 6))
+			b:quad("metal_dark", C(R, t0, 6), C(R, t1, 6), C(R, t1, 2.5), C(R, t0, 2.5))
+			b:tri("ceramic", P(0, 0, 2.5), C(R, t0, 2.5), C(R, t1, 2.5))
+		end
+		-- radiating elements in hexagonal order, as little pyramids
+		local step = 11.5
+		for row = -9, 9 do
+			for col = -9, 9 do
+				local x, y = (col + (row % 2) * .5) * step, row * step * .87
+				if x * x + y * y < (R - 7) ^ 2 then
+					local q = 3.6
+					local top = P(x, y, 6)
+					local c1, c2, c3, c4 = P(x - q, y - q, 2.5), P(x + q, y - q, 2.5), P(x + q, y + q, 2.5), P(x - q, y + q, 2.5)
+					local mat = (row + col) % 7 == 0 and "metal_bare" or "radome"
+					b:tri(mat, c1, c2, top) b:tri(mat, c2, c3, top) b:tri(mat, c3, c4, top) b:tri(mat, c4, c1, top)
+				end
+			end
+		end
+	end
+	-- door with a step and a lamp at the corner of the front wall
+	local d = W(-130)
+	b:box("metal_dark", d - 2, 108, -h, d + 9, 136, -h + 10)
+	b:box("paint_gray", d - 8, 110, -h + 10, d + 5, 134, -h + 52)
+	b:box("metal_dark", d + 5, 113, -h + 12, d + 5.6, 131, -h + 49)
+	b:box("metal_bare", d + 5.6, 127.5, -h + 28, d + 7, 129.5, -h + 31)
+	b:decal("phased", {d + 5.2, 122, -h + 57}, {0, 18, 0}, {0, 0, 4.5})
+	b:box("metal_dark", d - 8, 104, -h + 51, d + 5, 140, -h + 63)
+	-- roof: cooling units, mast, warning lights
+	b:box("paint_gray", -42, -40, roof, 2, -6, roof + 20)
+	b:box("metal_dark", -38, -36, roof + 20, -2, -10, roof + 21)
+	for i = 0, 1 do b:cyl("metal_dark", "z", {-30 + i * 20, -23, roof + 21}, 0, 3, 8, nil, 20) end
+	b:box("paint_gray", 14, 10, roof, 44, 40, roof + 12)
+	b:cyl("metal_bare", "z", {-20, 25, roof}, 0, 66, 2, 1, 10)
+	for i = 0, 2 do b:box("metal_bare", -32, 24.4, roof + 30 + i * 12, -8, 25.6, roof + 31.2 + i * 12) end
+	for s = -1, 1, 2 do
+		b:cyl("metal_dark", "z", {s * 62, s * 62, roof - 2}, 0, 18, 1.4, nil, 10)
+		b:cyl("glass_red", "z", {s * 62, s * 62, roof + 16}, 0, 6, 3, 2.4, 14)
+	end
+	return b.mats
+end
+
+CAGM.Models.phased_terminal = function()
+	local b = NewBuilder()
+	Console(b, "paint_tan", "phased")
+	-- flat antenna for the link to the radar
+	b:cyl("metal_dark", "z", {-4, 0, 17.8}, 0, 1.6, 4, 3.4, 18)
+	b:cyl("metal_bare", "z", {-4, 0, 19.4}, 0, 8, .8, nil, 12)
+	b:box("metal_dark", -5, -6, 24, -3, 6, 36)
+	for y = -4, 4, 4 do for z = 26, 34, 4 do b:box("radome", -3, y - 1.3, z - 1.3, -2.3, y + 1.3, z + 1.3) end end
+	return b.mats
 end
 
 CAGM.Models.terminal = function()

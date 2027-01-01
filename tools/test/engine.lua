@@ -95,6 +95,19 @@ util = {
 			end
 		end
 		plane(0, false) plane(World.sky, true)
+		-- walls of the map: {mins, maxs}
+		for _, w in ipairs(World.walls) do
+			local t0, t1, d = 0, 1, b - a
+			for _, k in ipairs({"x", "y", "z"}) do
+				if math.abs(d[k]) < 1e-9 then
+					if a[k] < w[1][k] or a[k] > w[2][k] then t0, t1 = 1, 0 end
+				else
+					local u, v = (w[1][k] - a[k]) / d[k], (w[2][k] - a[k]) / d[k]
+					t0, t1 = math.max(t0, math.min(u, v)), math.min(t1, math.max(u, v))
+				end
+			end
+			if t0 <= t1 and t0 < r.Fraction then r.Hit, r.Fraction, r.HitPos, r.HitSky, r.HitWorld = true, t0, a + d * t0, false, true end
+		end
 		-- entities listed in World.solids block traces like props do in the game, unless they are filtered out
 		for _, e in ipairs(World.solids or {}) do
 			local f = t.filter
@@ -134,6 +147,8 @@ function EM:PhysicsInit()
 end
 EM.PhysicsInitSphere = EM.PhysicsInit
 function EM:PhysicsInitBox() self:PhysicsInit() end
+function EM:PhysicsInitConvex(points) assert(#points >= 4) self:PhysicsInit() end
+function EM:EnableCustomCollisions() end
 function EM:SetCollisionBounds(a, b) self._mins, self._maxs = a, b end
 function EM:SetLocalAngles(a) if IsValid(self._parent) then self._m = a:Basis() else self:SetAngles(a) end end
 function EM:GetPhysicsObject() return self._phys or NULL end

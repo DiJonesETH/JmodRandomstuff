@@ -5,10 +5,10 @@ function Me:Alive() return true end
 function Me:InVehicle() return true end
 
 local made, spawned = {}, {}
-for _, c in ipairs({"ezcagm_gnss", "ezcagm_tvir", "ezcagm_sarh", "ezrocketmotor_he", "ezgnssterminal", "ezsarhradar", "ezrwr", "ezcmlauncher", "ezcagm_decoy", "ezirsmoke", "ezcagm_smoke", "ezircm", "ezherocket_sarh", "ezherocket_arh", "ezherocket_ir", "ezramjet", "ezpistonengine", "ezturbojet", "ezrocketlauncher", "ezrocketlauncher_v", "ezcagmlauncher", "ezcagm_launcherhead", "ezirterminal", "eztvterminal"}) do
+for _, c in ipairs({"ezcagm_gnss", "ezcagm_tvir", "ezcagm_sarh", "ezrocketmotor_he", "ezgnssterminal", "ezsarhradar", "ezrwr", "ezcmlauncher", "ezcagm_decoy", "ezirsmoke", "ezcagm_smoke", "ezircm", "ezherocket_sarh", "ezherocket_arh", "ezherocket_ir", "ezramjet", "ezpistonengine", "ezturbojet", "ezrocketlauncher", "ezrocketlauncher_v", "ezcagmlauncher", "ezphasedradar", "ezphasedterminal", "ezcagm_launcherhead", "ezirterminal", "eztvterminal"}) do
 	local e = ents.Create("ent_jack_gmod_" .. c)
 	if c == "ezrocketmotor_he" then e.SetupDataTables = function(s) s:NetworkVar("Int", 0, "State") end end
-	if c:find("terminal") or c == "ezsarhradar" then e.PhysicsInit = function() end e.CustomInit = nil end
+	if c:find("terminal") or c == "ezsarhradar" or c == "ezphasedradar" then e.PhysicsInit = function() end e.CustomInit = nil end
 	e:Spawn()
 	made[c] = e
 	spawned[#spawned + 1] = e
@@ -85,7 +85,7 @@ assert(gnssSent > 0)
 
 N.queue = {radar}
 N.handlers.CAGM_Radar()
-N.queue = {radar, 2, made.ezcagm_tvir:EntIndex(), "Plane", false, 900, 900, 2000, 1100, 0, 0, 77, "Friend", true, -900, 100, 800, 0, 0, 0}
+N.queue = {radar, 2, made.ezcagm_tvir:EntIndex(), "Plane", false, true, 900, 900, 2000, 1100, 0, 0, 77, "Friend", true, false, -900, 100, 800, 0, 0, 0}
 N.handlers.CAGM_Contacts()
 assert(#N.queue == 0, "server and client disagree about the contact message")
 made.ezcagm_sarh:SetRadar(radar)
@@ -99,7 +99,7 @@ N.handlers.CAGM_Radar()
 made.ezirterminal:SetState(1)
 hook._h.PreRender.CAGM_IR()
 assert(Drawn.tv and CAGM.IRCam.pos, "no picture from the IR camera")
-N.queue = {made.ezirterminal, 1, 5, "Plane", false, CAGM.IRCam.pos.x + 900, CAGM.IRCam.pos.y, CAGM.IRCam.pos.z, 1000, 0, 0}
+N.queue = {made.ezirterminal, 1, 5, "Plane", false, true, CAGM.IRCam.pos.x + 900, CAGM.IRCam.pos.y, CAGM.IRCam.pos.z, 1000, 0, 0}
 assert(math.abs(CAGM.IRCam.tan - math.tan(math.rad(CAGM.IRCam.fov) / 2)) < 1e-9, "took the field of view of the player")
 N.handlers.CAGM_Contacts()
 Poke()
@@ -113,6 +113,36 @@ assert(CAGM.IRCam.f:Dot(aim:GetNormalized()) > .999, "camera does not follow the
 for _, k in ipairs({"sarh", "arh", "ir"}) do made["ezherocket_" .. k]:SetState(2) made["ezherocket_" .. k]:Draw() end
 made.ezircm:SetActive(true) made.ezircm:SetParent(made.ezcagm_tvir) made.ezircm:Draw()
 made.ezcagm_smoke:SetCloud(true) made.ezcagm_smoke:Think()
+-- phased array: building, console, map with many contacts
+local st, pt = made.ezphasedradar, made.ezphasedterminal
+st:Draw() st:SetState(1) for _ = 1, 20 do World.time = World.time + .1 st:Draw() end
+pt:SetMapMins(Vector(-16000, -12000, -4000)) pt:SetMapMaxs(Vector(16000, 12000, 9000)) pt:SetElectricity(50)
+N.queue = {pt} N.handlers.CAGM_Radar() Poke() -- no radar linked
+pt:SetStation(st) pt:SetState(1) pt:Draw()
+assert(pt:GetRunningStation() == st)
+N.queue = {pt, 100}
+for i = 1, 100 do for _, v in ipairs({7000 + i, "Unit " .. i, i % 9 == 0, i % 2 == 0, i * 100, -i * 50, 300, 500, 0, 0}) do N.queue[#N.queue + 1] = v end end
+N.handlers.CAGM_Contacts() assert(#N.queue == 0)
+N.queue = {pt} N.handlers.CAGM_Radar()
+N.queue = {pt, 100}
+for i = 1, 100 do for _, v in ipairs({7000 + i, "Unit " .. i, i % 9 == 0, i % 2 == 0, i * 100, -i * 50, 300, 500, 0, 0}) do N.queue[#N.queue + 1] = v end end
+N.handlers.CAGM_Contacts()
+local pmap
+for _, p in ipairs(Panels) do if rawget(p, "Shot") or rawget(p, "Half") and rawget(p, "ToWorld") and not p.removed then pmap = p end end
+pmap:PerformLayout(700, 700) World.time = World.time + 1 pmap:Think() hook._h.PreRender.CAGM_Map() pmap:Paint(700, 700)
+assert(pmap.Half == 16000, "does not start with the whole map")
+local px, py = pmap:ToScreen(Vector(1234, -567, 0)) local qx, qy = pmap:ToWorld(px, py)
+assert(math.abs(qx - 1234) < .01 and math.abs(qy + 567) < .01)
+-- a click locks what is drawn there
+-- (an entity the client knows is drawn where it really is, not where the message said)
+pmap.CursorPos = function() return pmap:ToScreen(made.ezcagm_tvir:LocalToWorld(made.ezcagm_tvir:OBBCenter())) end
+local before = #N.sent
+function Entity(i) return i == 7050 and made.ezcagm_tvir or NULL end
+pmap:OnMousePressed(MOUSE_LEFT)
+assert(N.sent[#N.sent][3] == CAGM.CMD.LOCK and #N.sent == before + 1, "click did not lock")
+Entity = function() return NULL end
+pmap.CursorPos = nil
+Poke()
 local tv, mod = made.eztvterminal, made.ezcagm_tvir
 tv:SetElectricity(50) mod:SetRadar(tv)
 N.queue = {tv}

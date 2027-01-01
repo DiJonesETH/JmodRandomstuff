@@ -6,7 +6,7 @@ JMod = JMod or {}
 JMod.CAGM = JMod.CAGM or {}
 
 local Shared = {"sh_core.lua", "sh_lang.lua"}
-local Client = {"cl_models.lua", "cl_manpad.lua", "cl_ui_gnss.lua", "cl_ui_radar.lua", "cl_ui_tv.lua", "cl_ui_ir.lua", "cl_hud.lua"}
+local Client = {"cl_models.lua", "cl_manpad.lua", "cl_ui_gnss.lua", "cl_ui_radar.lua", "cl_ui_tv.lua", "cl_ui_ir.lua", "cl_ui_phased.lua", "cl_hud.lua"}
 local Server = {"sv_targets.lua", "sv_guidance.lua", "sv_net.lua"}
 
 for _, f in ipairs(Shared) do

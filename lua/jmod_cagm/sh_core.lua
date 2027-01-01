@@ -350,6 +350,37 @@ local function Recipes()
 			category = "Weapons",
 			description = "Shoulder launcher against aircraft, comes with one rocket. Locks on by heat and fires the EZ HE Rocket IR. Once switched on it has to be fired within a minute or it is ruined. Load it again with the same rocket."
 		},
+		-- the most expensive thing there is. built on the spot with the toolbox, it is as big as a house
+		["EZ Phased Array Radar"] = {
+			results = "ent_jack_gmod_ezphasedradar",
+			craftingReqs = {
+				[R.BASICPARTS] = 600,
+				[R.PRECISIONPARTS] = 600,
+				[R.ADVANCEDPARTS] = 100,
+				[R.STEEL] = 600,
+				[R.COPPER] = 400,
+				[R.TITANIUM] = 200,
+				[R.CERAMIC] = 200,
+				[R.GOLD] = 50
+			},
+			category = "Machines",
+			craftingType = "toolbox",
+			sizeScale = 16,
+			EZpreview = {Box = {mins = Vector(-158, -158, -158), maxs = Vector(158, 158, 158)}, sizeScale = 16, SpawnAngles = Angle(0, 0, 0)},
+			description = "Building of 6 x 6 x 6 meters with antennas on all sides. Sees every vehicle, NPC and player on the map, in the air and on the ground, as long as no terrain or building is in between. Comes with its terminal."
+		},
+		["EZ Phased Array Terminal"] = {
+			results = "ent_jack_gmod_ezphasedterminal",
+			craftingReqs = {
+				[R.BASICPARTS] = 100,
+				[R.PRECISIONPARTS] = 50,
+				[R.ADVANCEDPARTS] = 5,
+				[R.GLASS] = 30,
+				[R.COPPER] = 30
+			},
+			category = "Machines",
+			description = "Another console for an EZ Phased Array Radar, links itself to the nearest one of yours at any distance. Guides SARH weapons like the EZ SARH Radar."
+		},
 		["EZ IR Terminal"] = {
 			results = "ent_jack_gmod_ezirterminal",
 			craftingReqs = {
@@ -382,8 +413,8 @@ local function AddRecipes(config)
 
 	for name, info in pairs(Recipes()) do
 		if not config.Craftables[name] then
-			info.sizeScale = 1
-			info.craftingType = "workbench"
+			info.sizeScale = info.sizeScale or 1
+			info.craftingType = info.craftingType or "workbench"
 			config.Craftables[name] = info
 		end
 	end

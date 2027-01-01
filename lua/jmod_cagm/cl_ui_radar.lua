@@ -3,13 +3,14 @@ local CAGM = JMod.CAGM
 local Contacts = {} -- [radar] = {time, list}
 
 net.Receive("CAGM_Contacts", function()
-	local radar, n, list = net.ReadEntity(), net.ReadUInt(6), {}
+	local radar, n, list = net.ReadEntity(), net.ReadUInt(8), {}
 
 	for i = 1, n do
 		list[i] = {
 			index = net.ReadUInt(13),
 			name = net.ReadString(),
 			friendly = net.ReadBool(),
+			air = net.ReadBool(),
 			pos = Vector(net.ReadFloat(), net.ReadFloat(), net.ReadFloat()),
 			vel = Vector(net.ReadFloat(), net.ReadFloat(), net.ReadFloat()),
 			time = CurTime()
@@ -150,6 +151,7 @@ local function OpenRadar(ent)
 	end
 
 	if ent.CameraView then CAGM.SetupIRView(ent, scope, function() return Contacts[ent] or {} end, Lock, IsLocked) end
+	if ent.MapView then CAGM.SetupMapView(ent, scope, function() return Contacts[ent] or {} end, Lock, IsLocked, function(c) return c.index == selected end) end
 	-------------------------------------------------------- side panel
 	local power = CAGM.MakeButton(side, function() return CAGM.L(IsValid(ent) and ent:GetState() == 1 and "cagm power off" or "cagm power on") end, C.amber, function() CAGM.SendCmd(ent, CMD.POWER) end)
 	power:Dock(TOP)
@@ -170,23 +172,33 @@ local function OpenRadar(ent)
 		surface.SetDrawColor(C.panel)
 		surface.DrawRect(0, 0, w, h)
 		local cs = Contacts[ent] or {}
+		self.First = math.Clamp(self.First or 0, 0, math.max(#cs - math.floor(h / 36), 0)) -- scrolled by the wheel
 		if #cs == 0 then draw.SimpleText(CAGM.L("cagm nocontacts"), "CAGM-Small", w / 2, 12, C.dim, TEXT_ALIGN_CENTER) end
 
 		for i, c in ipairs(cs) do
-			local y = (i - 1) * 36
+			local y = (i - 1 - self.First) * 36
 			if y > h - 36 then break end
-			local locked = IsLocked(c)
-			local col = locked and C.red or c.friendly and C.blue or C.text
-			surface.SetDrawColor(col.r, col.g, col.b, (locked or selected == c.index) and 45 or 12)
-			surface.DrawRect(2, y + 2, w - 4, 33)
-			draw.SimpleText(c.name, "CAGM-Menu", 8, y + 3, col)
-			draw.SimpleText(string.format("%s   H %s   V %s", CAGM.DistText(c.pos:Distance(ent:GetPos())), CAGM.DistText(c.pos.z - ent:GetPos().z), CAGM.SpeedText(c.speed)), "CAGM-Small", 8, y + 19, C.dim)
+
+			if y >= 0 then
+				local locked = IsLocked(c)
+				local col = locked and C.red or c.friendly and C.blue or C.text
+				surface.SetDrawColor(col.r, col.g, col.b, (locked or selected == c.index) and 45 or 12)
+				surface.DrawRect(2, y + 2, w - 4, 33)
+				draw.SimpleText(c.name, "CAGM-Menu", 8, y + 3, col)
+				draw.SimpleText(string.format("%s   H %s   V %s", CAGM.DistText(c.pos:Distance(ent:GetPos())), CAGM.DistText(c.pos.z - ent:GetPos().z), CAGM.SpeedText(c.speed)), "CAGM-Small", 8, y + 19, C.dim)
+			end
 		end
+	end
+
+	function list:OnMouseWheeled(delta)
+		self.First = (self.First or 0) - delta * 2
+
+		return true
 	end
 
 	function list:OnMousePressed()
 		local _, y = self:CursorPos()
-		local c = (Contacts[ent] or {})[math.floor(y / 36) + 1]
+		local c = (Contacts[ent] or {})[math.floor(y / 36) + 1 + (self.First or 0)]
 		if c then Lock(c) end
 	end
 

@@ -390,13 +390,13 @@ Scenario("every item has a workbench recipe", function()
 	hook.Run("JMod_PostLuaConfigLoad", cfg)
 	local by, n = {}, 0
 	for name, r in pairs(cfg.Craftables) do
-		assert(r.craftingType == "workbench" and r.description and next(r.craftingReqs), name)
+		assert((r.craftingType == "workbench" or r.craftingType == "toolbox") and r.description and next(r.craftingReqs), name)
 		assert(baseclass.Get(r.results), "no such entity " .. r.results)
 		assert(baseclass.Get(r.results).PrintName == name, name .. " differs from the PrintName")
 		by[r.results] = true
 		n = n + 1
 	end
-	for _, c in ipairs({"ezcagm_gnss", "ezcagm_tvir", "ezcagm_sarh", "ezrocketmotor_he", "ezgnssterminal", "ezsarhradar", "ezrwr", "ezcmlauncher", "ezirsmoke", "ezircm", "ezherocket_sarh", "ezherocket_arh", "ezherocket_ir", "ezirterminal", "eztvterminal", "ezramjet", "ezpistonengine", "ezturbojet", "ezrocketlauncher", "ezrocketlauncher_v", "ezcagmlauncher"}) do assert(by["ent_jack_gmod_" .. c], c) end
+	for _, c in ipairs({"ezcagm_gnss", "ezcagm_tvir", "ezcagm_sarh", "ezrocketmotor_he", "ezgnssterminal", "ezsarhradar", "ezrwr", "ezcmlauncher", "ezirsmoke", "ezircm", "ezherocket_sarh", "ezherocket_arh", "ezherocket_ir", "ezirterminal", "eztvterminal", "ezramjet", "ezpistonengine", "ezturbojet", "ezrocketlauncher", "ezrocketlauncher_v", "ezcagmlauncher", "ezphasedradar", "ezphasedterminal"}) do assert(by["ent_jack_gmod_" .. c], c) end
 	assert(by.wep_jack_gmod_ezmanpad)
 	return true, n .. " recipes"
 end)
@@ -1185,4 +1185,93 @@ Scenario("MANPAD is off at first and dies after a minute", function()
 	for _ = 1, 100 do w4:Reload() StepWorld() end
 	assert(w4:GetActive() and IsValid(w4:GetOwner()))
 	return true, "hum, 60 s, no pick up, gone after 20 s"
+end)
+
+local function PhasedRadar(pos)
+	CAGM.MapBounds = {Vector(-16000, -16000, -1000), Vector(16000, 16000, 9000)}
+	local st = ents.Create("ent_jack_gmod_ezphasedradar")
+	st:SetPos(pos or Vector(0, 0, 158)) st:Spawn()
+	Run(.3)
+	local term = st.Terminal
+	assert(IsValid(term) and term:GetStation() == st, "came without its terminal")
+	return st, term
+end
+
+Scenario("phased array radar sees the whole map", function()
+	local st, term = PhasedRadar()
+	local size = st:OBBMaxs() - st:OBBMins()
+	for _, k in ipairs({"x", "y", "z"}) do assert(math.abs(CAGM.Meters(size[k]) - 6) < .01, "is not 6 m") end
+	assert(#ents.FindByClass("ent_jack_gmod_ezphasedterminal") == 1)
+	local all = {}
+	for i = 0, 7 do
+		local a = i * math.pi / 4 + .2
+		all[#all + 1] = MakeTarget(Vector(math.cos(a) * 20000, math.sin(a) * 20000, i % 2 == 0 and 30 or 5000), Vector(0, 100, 0))
+	end
+	local npc = MakeTarget(Vector(300, 0, 40), Vector(), nil, "npc_citizen") npc._IsNPC = true
+	Run(1.5)
+	assert(#term.Contacts == 0, "sees while it is switched off")
+	term:TurnOn(NULL)
+	assert(st:GetState() == 1 and term:GetState() == 1)
+	Run(1.5)
+	assert(#term.Contacts == 9, "sees " .. #term.Contacts .. " of 9")
+	local air = 0
+	for _, c in ipairs(term.Contacts) do if c.air then air = air + 1 end end
+	assert(air == 4, air .. " in the air")
+	-- a mountain hides what is behind it
+	World.walls = {{Vector(9000, 1000, 0), Vector(9500, 9000, 2500)}}
+	Run(1.5)
+	assert(#term.Contacts == 8, "sees through the mountain: " .. #term.Contacts)
+	assert(term:TryLock(all[3]))
+	local r = Mounted("ezrwr", all[3])
+	Run(1) assert(r:GetLevel() == 2 and term:GetIlluminated() == all[3])
+	-- no power for the building: blind
+	st:SetElectricity(0) st:TurnOff()
+	Run(2.5) assert(#term.Contacts == 0 and not IsValid(term:GetLock()), "sees without the building")
+	return true, "8 vehicles 380 m away and an NPC at the wall"
+end)
+
+Scenario("phased array terminal guides SARH weapons", function()
+	local st, term = PhasedRadar()
+	term:TurnOn(NULL)
+	local t = MakeTarget(Vector(6000, -2000, 3000), Vector(0, 300, 0))
+	local l, rockets = LoadedLauncher("ezrocketlauncher", {"_sarh", "_arh"})
+	l:SetPos(Vector(700, 0, 18))
+	l:SetRadar(term)
+	Run(1.5)
+	assert(term:TryLock(t))
+	Run(3)
+	assert(select(2, l:LaunchStatus()), "launcher: " .. l:LaunchStatus())
+	local k = l:NextRocket()
+	k.Detonate = function(s) if not Boom then Boom = {pos = s:GetPos()} end s:Remove() end
+	assert(l:FireMotor(NULL))
+	local hit = Run(12)
+	local d = hit and CAGM.HullDistance(t, hit.pos) or 1e9
+	return d <= 263, string.format("%.0f u from the hull", d)
+end)
+
+Scenario("phased array terminals find their radar", function()
+	local st, term = PhasedRadar()
+	local extra = ents.Create("ent_jack_gmod_ezphasedterminal")
+	extra:SetPos(Vector(9000, 9000, 20)) extra:Spawn()
+	Run(3)
+	assert(extra:GetStation() == st, "second terminal is not linked")
+	-- copies of the duplicator do not breed terminals
+	local copy = ents.Create("ent_jack_gmod_ezphasedradar")
+	copy:SetPos(Vector(3000, 0, 158)) copy:Spawn() copy:OnPostEntityPaste()
+	Run(1)
+	assert(#ents.FindByClass("ent_jack_gmod_ezphasedterminal") == 2, "a copy made one more terminal")
+	-- an undo takes the terminal along, a wreck leaves it
+	st:Remove() assert(not IsValid(term) and IsValid(extra))
+	Run(3) assert(extra:GetStation() == copy, "does not look for another radar")
+	return true, "link at any distance"
+end)
+
+Scenario("phased array radar is the most expensive recipe", function()
+	local cfg = {Craftables = {}}
+	hook.Run("JMod_PostLuaConfigLoad", cfg)
+	local function Sum(r) local n = 0 for _, v in pairs(r.craftingReqs) do n = n + v end return n end
+	local mine = Sum(cfg.Craftables["EZ Phased Array Radar"])
+	assert(mine > 1600, "the EZ Mega Bomb of JMod takes 1600")
+	for name, r in pairs(cfg.Craftables) do assert(name == "EZ Phased Array Radar" or Sum(r) < mine, name) end
+	return true, mine .. " units of resources"
 end)

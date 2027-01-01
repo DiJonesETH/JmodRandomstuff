@@ -36,6 +36,8 @@ const scenes = {
   ent_jack_gmod_ezrocketlauncher_v: [['launcher_v'], ...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, y]) => ['rocket_sarh', [8.3 * x, 8.3 * y, 9], [0, -90, 0]])],
   ent_jack_gmod_ezcagmlauncher: [['ramp_base'], ['ramp_rail', [0, 0, 14], [0, -20, 0]]],
   wep_jack_gmod_ezmanpad: [['manpad_body'], ['manpad_tube'], ['manpad_nose'], ['manpad_trigger', [8.7, 0, -5.9]], ['manpad_battery', [18.5, 0, -6.4]]],
+  ent_jack_gmod_ezphasedradar: [['phased_station']],
+  ent_jack_gmod_ezphasedterminal: [['phased_terminal']],
   ent_jack_gmod_ezgnssterminal: [['terminal']],
   ent_jack_gmod_ezsarhradar: [['radar'], ['radar_head', [-4, 0, 24], [0, 0, -25]]],
   ent_jack_gmod_ezrwr: [['rwr']],

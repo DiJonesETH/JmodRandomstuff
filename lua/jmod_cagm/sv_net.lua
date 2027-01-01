@@ -55,13 +55,14 @@ function CAGM.SendContacts(radar)
 
 	net.Start("CAGM_Contacts")
 	net.WriteEntity(radar)
-	net.WriteUInt(#list, 6)
+	net.WriteUInt(#list, 8)
 
 	for _, c in ipairs(list) do
 		local name = c.ent:IsPlayer() and c.ent:Nick() or (isstring(c.ent.PrintName) and c.ent.PrintName ~= "" and c.ent.PrintName) or c.ent:GetClass()
 		net.WriteUInt(c.ent:EntIndex(), 13)
 		net.WriteString(string.sub(name, 1, 40))
 		net.WriteBool(c.friendly)
+		net.WriteBool(c.air ~= false)
 		WritePos(CAGM.TargetPos(c.ent))
 		WritePos(CAGM.TargetVel(c.ent))
 	end
@@ -123,7 +124,15 @@ local RadarCommands = {
 		return mod:FireMotor(ply)
 	end,
 	[CMD.POWER] = function(ply, ent)
-		if ent:GetState() == 1 then ent:TurnOff() else ent:TurnOn(ply) end
+		local station = ent.GetStation and ent:GetStation()
+
+		-- the switch of a terminal works for the building behind it
+		if ent:GetState() == 1 and (not ent.GetStation or ent:GetRunningStation()) then
+			ent:TurnOff()
+			if IsValid(station) then station:TurnOff() end
+		else
+			ent:TurnOn(ply)
+		end
 
 		return true
 	end
@@ -197,6 +206,7 @@ end)
 local Terminals = {
 	ent_jack_gmod_ezgnssterminal = MapCommands,
 	ent_jack_gmod_ezsarhradar = RadarCommands,
+	ent_jack_gmod_ezphasedterminal = RadarCommands,
 	ent_jack_gmod_ezirterminal = RadarCommands,
 	ent_jack_gmod_eztvterminal = TVCommands
 }

@@ -28,6 +28,8 @@ ENT.LinkClasses = {
 	ent_jack_gmod_ezrocketlauncher_v = true
 }
 ENT.Emits = true -- seen by RWRs
+ENT.MaxContacts = 40
+ENT.ScanTime, ENT.SendTime = .5, .25
 ENT.HintKey = "cagm hint radar"
 ENT.MenuTitle = "cagm radar title"
 ENT.MeshBody, ENT.MeshHead, ENT.HeadAxle = "radar", "radar_head", 9
@@ -103,6 +105,16 @@ if SERVER then
 		JMod.Hint(ply, self.HintKey)
 	end
 
+	-- what RWRs point to
+	function ENT:GetEmitter()
+		return self
+	end
+
+	-- is this something for the list, apart from being in sight
+	function ENT:IsContact(ent)
+		return CAGM.IsAirborne(ent)
+	end
+
 	-- can the beam reach this entity
 	function ENT:CanSee(ent, rangeMult)
 		local pos, from = CAGM.TargetPos(ent), self:GetAntennaPos()
@@ -117,10 +129,10 @@ if SERVER then
 		for _, c in ipairs(CAGM.GetCandidates()) do
 			local ent = c.ent
 
-			if IsValid(ent) and CAGM.Classify(ent) and not CAGM.SamePlatform(ent, self) and CAGM.IsAirborne(ent) and self:CanSee(ent) then
-				contacts[#contacts + 1] = {ent = ent, kind = c.kind, friendly = CAGM.IsFriendly(JMod.GetEZowner(self), ent)}
-				if self.Emits then CAGM.NotifyThreat(ent, CAGM.THREAT_SEARCH, self) end
-				if #contacts >= 40 then break end
+			if IsValid(ent) and CAGM.Classify(ent) and not CAGM.SamePlatform(ent, self) and self:IsContact(ent) and self:CanSee(ent) then
+				contacts[#contacts + 1] = {ent = ent, kind = c.kind, friendly = CAGM.IsFriendly(JMod.GetEZowner(self), ent), air = CAGM.IsAirborne(ent)}
+				if self.Emits then CAGM.NotifyThreat(ent, CAGM.THREAT_SEARCH, self:GetEmitter()) end
+				if #contacts >= self.MaxContacts then break end
 			end
 		end
 
@@ -160,7 +172,7 @@ if SERVER then
 		-- a tracked target may dip lower than what is needed to be detected
 		if CAGM.Classify(lock) and self:CanSee(lock, 1.1) then
 			self.LostSince = nil
-			if self.Emits then CAGM.NotifyThreat(lock, CAGM.THREAT_LOCK, self) end
+			if self.Emits then CAGM.NotifyThreat(lock, CAGM.THREAT_LOCK, self:GetEmitter()) end
 		else
 			self.LostSince = self.LostSince or now
 
@@ -182,14 +194,14 @@ if SERVER then
 				self:KeepLock()
 
 				if self.NextScan < now then
-					self.NextScan = now + .5
+					self.NextScan = now + self.ScanTime
 					self:Scan()
 				end
 			end
 		end
 
 		if self.NextSend < now then
-			self.NextSend = now + .25
+			self.NextSend = now + self.SendTime
 			CAGM.SendContacts(self)
 		end
 
@@ -226,12 +238,15 @@ elseif CLIENT then
 			self.HeadPitch = math.ApproachAngle(self.HeadPitch, -12, FrameTime() * 60)
 		end
 
-		local m = CAGM.SubMatrix(base, CAGM.RadarMast, Angle(0, self.HeadYaw, 0))
-		-- tilt around the yoke axle, 9 units above the mast
-		m:Translate(Vector(0, 0, self.HeadAxle))
-		m:Rotate(Angle(self.HeadPitch, 0, 0))
-		m:Translate(Vector(0, 0, -self.HeadAxle))
-		CAGM.DrawPart(self, CAGM.GetModel(self.MeshHead), m)
+		if self.MeshHead then
+			local m = CAGM.SubMatrix(base, CAGM.RadarMast, Angle(0, self.HeadYaw, 0))
+			-- tilt around the yoke axle, 9 units above the mast
+			m:Translate(Vector(0, 0, self.HeadAxle))
+			m:Rotate(Angle(self.HeadPitch, 0, 0))
+			m:Translate(Vector(0, 0, -self.HeadAxle))
+			CAGM.DrawPart(self, CAGM.GetModel(self.MeshHead), m)
+		end
+
 		if self:GetState() < 0 or self:GetElectricity() <= 0 or EyePos():DistToSqr(self:GetPos()) > 600 * 600 then return end
 
 		CAGM.DrawConsoleScreen(self, function(w, h)

@@ -47,6 +47,16 @@ hook.Add("PreRender", "CAGM_Map", function()
 	if not ok then ErrorNoHalt("[CAGM] map capture failed: " .. tostring(err) .. "\n") end
 end)
 
+-- used by the phased array terminal too, there is one picture at a time
+function CAGM.RequestMapShot(x, y, half, mins, maxs)
+	GetRT()
+	Pending = {x = x, y = y, half = half, z = maxs.z + 64, depth = maxs.z - mins.z + 256}
+end
+
+function CAGM.GetMapMaterial()
+	return select(2, GetRT())
+end
+
 local function NoFog()
 	if Capturing then
 		render.FogMode(MATERIAL_FOG_NONE)

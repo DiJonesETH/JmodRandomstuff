@@ -74,7 +74,7 @@ function EM:GetPlayerColor() return Vector() end
 Panels = {}
 local PM = {} 
 -- fields that the menus keep on panels are nil until they are set, everything else is a method
-local State = {} for w in ("removed closed on val Size OX OY X Y Half Mode Dirty Shot Grid Drag Range Mods Sel Label Col NextList NextBeat OnThink DoClick"):gmatch("%S+") do State[w] = true end
+local State = {} for w in ("removed closed on val Size OX OY X Y Half Mode Dirty Shot Grid Drag Range Mods Sel Label Col NextList NextBeat OnThink DoClick First"):gmatch("%S+") do State[w] = true end
 PM.__index = function(t, k) if State[k] then return nil end return PM["_" .. k] or function() end end
 function PM._IsValid(s) return not s.removed end
 function PM._GetWide(s) return s.w end

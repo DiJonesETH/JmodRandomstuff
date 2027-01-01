@@ -248,7 +248,7 @@ if SERVER then
 		local radar = self:GetRadar()
 		if not rocket.TerminalClass then return self.Head ~= nil end
 
-		return IsValid(radar) and rocket.TerminalClass == radar:GetClass()
+		return IsValid(radar) and istable(radar.LinkClasses) and radar.LinkClasses[rocket:GetClass()] == true
 	end
 
 	function ENT:NextRocket()

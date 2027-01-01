@@ -23,6 +23,7 @@ end
 function M:Initialize()
 	self:PhysicsInit()
 	self._static = true
+	self:SetState(0)
 	self._mins, self._maxs = Vector(-18, -18, -18), Vector(18, 18, 18)
 	if self.CustomInit then self:CustomInit() end
 	self:SetElectricity(100)
