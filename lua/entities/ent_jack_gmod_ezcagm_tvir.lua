@@ -174,6 +174,11 @@ if SERVER then
 			if flat:LengthSqr() < 1 then flat = Vector(look.x, look.y, 0) end
 			flat:Normalize()
 
+			-- with thrust there is no need to come down: search from a safe height
+			if self:IsPowered() or self:IsBoosting() then
+				return CAGM.WorldTrace(pos, pos - Vector(0, 0, 1200)).Hit and (flat + Vector(0, 0, .26)):GetNormalized() or flat
+			end
+
 			return (flat - Vector(0, 0, .3)):GetNormalized()
 		end
 

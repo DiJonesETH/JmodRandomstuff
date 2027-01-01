@@ -58,6 +58,10 @@ end
 -- text key, is it ready to launch
 function ENT:LaunchStatus()
 	if not self:GetMounted() then return "cagm nobomb", false end
+	-- a ramp throws the bomb, with or without a motor
+	local bomb = self:GetParent()
+	local ramp = IsValid(bomb) and bomb:GetParent()
+	if IsValid(ramp) and ramp.IsBombLauncher then return "cagm ready", true end
 	if not IsValid(self:GetMotor()) then return "cagm nomotor", false end
 
 	return "cagm ready", true
@@ -266,9 +270,17 @@ if SERVER then
 		return IsValid(motor) and motor:GetState() == MOTOR_LAUNCHED and (motor.FuelLeft or 0) > 0, motor
 	end
 
+	-- an engine that is strong enough for this bomb is running
+	function ENT:IsPowered()
+		local engine = CAGM.GetEngine(self.Bomb)
+
+		return engine ~= nil and engine:GetState() == 1 and engine:GetEfficiency() > .5
+	end
+
 	-- used by the radar terminal: launch from the ground or a rack
 	function ENT:FireMotor(ply)
 		local motor, bomb = self:GetMotor(), self.Bomb
+		if IsValid(bomb) and IsValid(bomb.CAGM_Launcher) then return bomb.CAGM_Launcher:FireMotor(ply) end
 		if not (IsValid(motor) and IsValid(bomb)) or self.InFlight then return false end
 		if bomb:GetState() < 0 or motor:GetState() == MOTOR_LAUNCHED then return false end
 		if IsValid(ply) then
@@ -384,6 +396,8 @@ if SERVER then
 		end
 
 		local dir = spd > 1 and vel / spd or bomb:LocalToWorld(self.Nose) - bomb:GetPos()
+
+		if (self.StraightUntil or 0) > now then aim = nil end -- still leaving a ramp
 
 		if aim then
 			if boosting then

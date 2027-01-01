@@ -83,6 +83,18 @@ function CAGM.LoftPoint(pos, target, ceiling, boosting)
 	return Vector(target.x, target.y, target.z + lift)
 end
 
+--[[ Aim point while an engine runs: climb gently to a cruising height, stay there and leave the rest to LoftPoint
+	once the target is close. Returns nil when LoftPoint should take over ]]
+function CAGM.CruisePoint(pos, target, ceiling)
+	local flat = Vector(target.x - pos.x, target.y - pos.y, 0)
+	local dist = flat:Length()
+	local height = math.min(target.z + 2000, ceiling or pos.z + 2000)
+	local missing = height - pos.z
+	if missing <= 0 or dist < (pos.z - target.z) * 2 + 900 then return end
+
+	return pos + flat / dist * 1000 + Vector(0, 0, math.min(missing, 260))
+end
+
 -- too slow to fly: push the nose down
 function CAGM.AvoidStall(aimDir, spd, spec)
 	local k = math.Clamp((spec.Stall * 1.25 - spd) / spec.Stall, 0, .7)
@@ -187,6 +199,14 @@ function CAGM.MountOnBomb(ent, bomb, side, other)
 	bomb:DeleteOnRemove(ent)
 
 	return nose, side, radius, scale
+end
+
+-- turns an entity so that two of its own directions point along two directions in the world
+function CAGM.OrientLocal(ent, localNose, localUp, fwd, up)
+	local right, side = localNose:Cross(localUp), fwd:Cross(up)
+	-- image of a local axis: its share of nose, up and right carried over
+	local function Image(axis) return fwd * axis:Dot(localNose) + up * axis:Dot(localUp) + side * axis:Dot(right) end
+	ent:SetAngles(Image(Vector(1, 0, 0)):AngleEx(Image(Vector(0, 0, 1))))
 end
 
 -- nothing but air below the bomb; whatever is strapped to it does not count

@@ -5,7 +5,7 @@ function Me:Alive() return true end
 function Me:InVehicle() return true end
 
 local made, spawned = {}, {}
-for _, c in ipairs({"ezcagm_gnss", "ezcagm_tvir", "ezcagm_sarh", "ezrocketmotor_he", "ezgnssterminal", "ezsarhradar", "ezrwr", "ezcmlauncher", "ezcagm_decoy", "ezirsmoke", "ezcagm_smoke", "ezircm", "ezherocket_sarh", "ezherocket_arh", "ezherocket_ir", "ezramjet", "ezpistonengine", "ezturbojet", "ezrocketlauncher", "ezrocketlauncher_v", "ezcagm_launcherhead", "ezirterminal", "eztvterminal"}) do
+for _, c in ipairs({"ezcagm_gnss", "ezcagm_tvir", "ezcagm_sarh", "ezrocketmotor_he", "ezgnssterminal", "ezsarhradar", "ezrwr", "ezcmlauncher", "ezcagm_decoy", "ezirsmoke", "ezcagm_smoke", "ezircm", "ezherocket_sarh", "ezherocket_arh", "ezherocket_ir", "ezramjet", "ezpistonengine", "ezturbojet", "ezrocketlauncher", "ezrocketlauncher_v", "ezcagmlauncher", "ezcagm_launcherhead", "ezirterminal", "eztvterminal"}) do
 	local e = ents.Create("ent_jack_gmod_" .. c)
 	if c == "ezrocketmotor_he" then e.SetupDataTables = function(s) s:NetworkVar("Int", 0, "State") end end
 	if c:find("terminal") or c == "ezsarhradar" then e.PhysicsInit = function() end e.CustomInit = nil end
@@ -37,6 +37,7 @@ made.ezcagm_launcherhead:SetMeshName("launcher_head") made.ezcagm_launcherhead:D
 made.ezherocket_ir:SetParent(made.ezcagm_launcherhead)
 for _, m in ipairs(CAGM.FindModules(made.ezirterminal, made.ezirterminal.LinkClasses, function() return true end)) do assert(m ~= made.ezherocket_ir, "loaded rocket is listed") end
 made.ezherocket_ir:SetParent(nil)
+made.ezcagmlauncher:SetPos(EyePos()) made.ezcagmlauncher:SetBomb(made.ezcagm_sarh) made.ezcagmlauncher:SetInfo("cagm ramp motor") made.ezcagmlauncher:Draw()
 local term, radar, rwr = made.ezgnssterminal, made.ezsarhradar, made.ezrwr
 term:SetElectricity(50) term:SetHasTarget(true) term:SetTarget(Vector(1, 2, 3)) term:Draw()
 radar:SetElectricity(50) radar:SetState(1) radar:Draw() radar:SetLock(made.ezcagm_tvir) radar:Draw()

@@ -34,6 +34,7 @@ const scenes = {
   ent_jack_gmod_ezturbojet: [['turbojet'], ['turbojet_fan', [15.5, 0, 1.2]]],
   ent_jack_gmod_ezrocketlauncher: [['launcher_base'], ...headed([0, -30, 0], [0, 0, 48])],
   ent_jack_gmod_ezrocketlauncher_v: [['launcher_v'], ...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, y]) => ['rocket_sarh', [8.3 * x, 8.3 * y, 9], [0, -90, 0]])],
+  ent_jack_gmod_ezcagmlauncher: [['ramp_base'], ['ramp_rail', [0, 0, 14], [0, -20, 0]]],
   ent_jack_gmod_ezgnssterminal: [['terminal']],
   ent_jack_gmod_ezsarhradar: [['radar'], ['radar_head', [-4, 0, 24], [0, 0, -25]]],
   ent_jack_gmod_ezrwr: [['rwr']],

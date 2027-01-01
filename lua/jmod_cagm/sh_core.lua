@@ -225,6 +225,16 @@ local function Recipes()
 			category = "Machines",
 			description = "Four vertical cells for guided EZ HE Rockets. Needs no aiming, fires in every direction from an EZ SARH Radar or EZ IR Terminal."
 		},
+		["EZ CAGM Launcher"] = {
+			results = "ent_jack_gmod_ezcagmlauncher",
+			craftingReqs = {
+				[R.BASICPARTS] = 100,
+				[R.PRECISIONPARTS] = 10,
+				[R.STEEL] = 100
+			},
+			category = "Machines",
+			description = "Ramp for any EZ bomb with a CAGM module. The button throws the bomb into the air and starts the rocket motor or engine that is attached to it."
+		},
 		["EZ GNSS Terminal"] = {
 			results = "ent_jack_gmod_ezgnssterminal",
 			craftingReqs = {

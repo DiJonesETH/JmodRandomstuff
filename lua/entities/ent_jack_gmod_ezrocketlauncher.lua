@@ -36,6 +36,7 @@ ENT.HeadPos = Vector(0, 0, 48) -- axle, from the center of the collision box
 ENT.YawRate, ENT.PitchRate = 100, 60 -- deg/s
 ENT.MinPitch, ENT.MaxPitch = -5, 75
 ENT.ParkPitch = 10
+ENT.LoadRadius = 65 -- around the rails
 ENT.AimError = 6 -- degrees
 ENT.StraightTime = .12 -- seconds a rocket flies straight before it starts to steer
 
@@ -120,6 +121,20 @@ if SERVER then
 		end)
 	end
 
+	-- The rails have no collisions of their own, so look for something held next to them.
+	-- What was just taken off has to be carried away before it can be loaded again.
+	function ENT:PollHeld(pos, wanted, load)
+		if self.NextLoad > CurTime() then return end
+
+		for _, ent in ipairs(ents.FindInSphere(pos, self.LoadRadius * 2)) do
+			if ent ~= self and wanted(ent) then
+				local held, near = ent:IsPlayerHolding(), ent:WorldSpaceCenter():Distance(pos) < self.LoadRadius
+				if ent.CAGM_Unloaded and not (held and near) then ent.CAGM_Unloaded = nil end
+				if held and near and not ent.CAGM_Unloaded and load(self, ent) then return end
+			end
+		end
+	end
+
 	-- how many are left; forgets rockets that were destroyed or removed
 	function ENT:CountRockets()
 		local n = 0
@@ -199,7 +214,7 @@ if SERVER then
 
 			if IsValid(r) then
 				self:Release(r)
-				r.EZlauncher = nil
+				r.EZlauncher, r.CAGM_Unloaded = nil, self
 				self.NextLoad = CurTime() + 1.5
 
 				if IsValid(ply) then
@@ -315,6 +330,12 @@ if SERVER then
 		local dt = math.Clamp(now - self.LastTurn, 0, .15)
 		self.LastTurn = now
 		if self.Broken then return end
+		if (self.NextPoll or 0) < now then
+			self.NextPoll = now + .2
+			local rails = IsValid(self.Head) and self.Head:GetPos() or self:LocalToWorld(self:OBBCenter() + Vector(0, 0, 40))
+			self:PollHeld(rails, function(e) return self.RocketClasses[e:GetClass()] == true end, self.LoadRocket)
+		end
+
 		local lock = self:GetLock()
 		self:UpdateStatus(lock, self:Aim(lock, dt))
 		self:NextThink(lock and now or now + .05)

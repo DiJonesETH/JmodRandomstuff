@@ -16,7 +16,9 @@ local Text = {
 	["cagm hint engine mount"] = "Push the engine against an EZ bomb while holding it to mount it. Hold an EZ Fuel Can against it to refuel. ALT+E takes it off.",
 	["cagm hint engine"] = "It starts by itself after the drop. The bomb has to be armed and the tank must not be empty.",
 	["cagm hint weak engine"] = "This bomb is too big for this engine, it runs with reduced power. Turbojet: up to 200 kg, ramjet: any bomb.",
-	["cagm hint rocketlauncher"] = "Hold an EZ HE Rocket against it to load it, up to four. ALT+E unloads one. Link it at a radar or IR terminal, lock a target and launch.",
+	["cagm hint rocketlauncher"] = "Hold an EZ HE Rocket next to the rails to load it, up to four, guided or not (the vertical launcher takes guided ones only). ALT+E unloads one. Link it at a radar or IR terminal, lock a target and launch.",
+	["cagm hint ramp"] = "Hold an EZ bomb with a CAGM module against the rail to load it. Set its target, then press E on the red button to launch. ALT+E unloads.",
+	["cagm hint ramp module"] = "Mount a CAGM module on the bomb first.",
 	["cagm hint smoke"] = "E or jmod_ez_smoke: fire all loaded smoke charges. Reload with chemicals.",
 	["cagm hint ircm"] = "Works on its own. E switches it on and off.",
 	["cagm hint rocket"] = "E: pick up, ALT+E: arm. Link it at a terminal, lock an airborne vehicle and launch.",
@@ -69,6 +71,13 @@ local Text = {
 	["cagm rwr search"] = "SEARCH",
 	["cagm rwr lock"] = "LOCK",
 	["cagm rwr launch"] = "MISSILE",
+	["cagm ramp empty"] = "NO BOMB",
+	["cagm ramp launch"] = "LAUNCH",
+	["cagm ramp nomodule"] = "no CAGM module",
+	["cagm ramp noengine"] = "no engine: short range",
+	["cagm ramp nofuel"] = "engine has no fuel",
+	["cagm ramp motor"] = "rocket motor ready",
+	["cagm ramp engine"] = "engine ready",
 	["cagm norockets"] = "no rockets",
 	["cagm wrongrockets"] = "rockets do not fit this terminal",
 	["cagm nolock"] = "no target",
@@ -97,6 +106,7 @@ local function Register()
 	H["ent_jack_gmod_ezcagm_sarh"] = {LangKey = "cagm hint module", Followup = "cagm hint sarh"}
 	H["ent_jack_gmod_ezrocketmotor_he"] = {LangKey = "cagm hint motor"}
 	for _, k in ipairs({"ramjet", "turbojet", "pistonengine"}) do H["ent_jack_gmod_ez" .. k] = {LangKey = "cagm hint engine mount", Followup = "cagm hint engine"} end
+	H["ent_jack_gmod_ezcagmlauncher"] = {LangKey = "cagm hint ramp"}
 	H["ent_jack_gmod_ezrocketlauncher"] = {LangKey = "cagm hint rocketlauncher"}
 	H["ent_jack_gmod_ezrocketlauncher_v"] = {LangKey = "cagm hint rocketlauncher"}
 	H["ent_jack_gmod_ezgnssterminal"] = {LangKey = "cagm hint terminal"}

@@ -396,7 +396,7 @@ Scenario("every item has a workbench recipe", function()
 		by[r.results] = true
 		n = n + 1
 	end
-	for _, c in ipairs({"ezcagm_gnss", "ezcagm_tvir", "ezcagm_sarh", "ezrocketmotor_he", "ezgnssterminal", "ezsarhradar", "ezrwr", "ezcmlauncher", "ezirsmoke", "ezircm", "ezherocket_sarh", "ezherocket_arh", "ezherocket_ir", "ezirterminal", "eztvterminal", "ezramjet", "ezpistonengine", "ezturbojet", "ezrocketlauncher", "ezrocketlauncher_v"}) do assert(by["ent_jack_gmod_" .. c], c) end
+	for _, c in ipairs({"ezcagm_gnss", "ezcagm_tvir", "ezcagm_sarh", "ezrocketmotor_he", "ezgnssterminal", "ezsarhradar", "ezrwr", "ezcmlauncher", "ezirsmoke", "ezircm", "ezherocket_sarh", "ezherocket_arh", "ezherocket_ir", "ezirterminal", "eztvterminal", "ezramjet", "ezpistonengine", "ezturbojet", "ezrocketlauncher", "ezrocketlauncher_v", "ezcagmlauncher"}) do assert(by["ent_jack_gmod_" .. c], c) end
 	return true, n .. " recipes"
 end)
 
@@ -906,4 +906,136 @@ Scenario("rocket launcher: wrong rockets, unloading, JMod commands", function()
 	local plain = ents.Create("ent_jack_gmod_ezherocket") plain:Spawn()
 	assert(not v:LoadRocket(plain), "vertical launcher took an unguided rocket")
 	return true, "ok"
+end)
+
+Scenario("launcher takes every rocket that is held next to its rails", function()
+	for _, class in ipairs({"ezrocketlauncher", "ezrocketlauncher_v"}) do
+		for _, kind in ipairs({"_sarh", "_arh", "_ir", ""}) do
+			local l = LoadedLauncher(class, {})
+			local r = ents.Create("ent_jack_gmod_ezherocket" .. kind)
+			r:Spawn() r._static = true r._IsPlayerHolding = true
+			r:SetPos(Vector(600, 0, 100))
+			Run(.5)
+			assert(l:GetRockets() == 0, "loaded from afar")
+			r:SetPos(l:GetPos() + Vector(10, 30, 50))
+			Run(.5)
+			local takes = class == "ezrocketlauncher" or kind ~= ""
+			assert((l:GetRockets() == 1) == takes, class .. " and rocket " .. kind)
+			if takes then
+				-- a rocket that was taken off stays in the hands until it is carried away
+				l:Unload(NULL) r:SetPos(l:GetPos() + Vector(10, 30, 50))
+				Run(3)
+				assert(l:GetRockets() == 0, "went back by itself")
+				r:SetPos(l:GetPos() + Vector(0, 110, 50)) Run(.5)
+				r:SetPos(l:GetPos() + Vector(10, 30, 50)) Run(.5)
+				assert(l:GetRockets() == 1, "can not be loaded again")
+			end
+			r:Remove() l:Remove()
+		end
+	end
+	return true, "SARH, ARH, IR on both, unguided on the normal one"
+end)
+
+local function Ramp(yaw)
+	local l = ents.Create("ent_jack_gmod_ezcagmlauncher")
+	l:SetPos(Vector(0, 0, 22)) l:SetAngles(Angle(0, yaw or 0, 0)) l:Spawn() l._static = true
+	return l
+end
+
+Scenario("CAGM ramp holds every bomb", function()
+	for class, info in pairs(CAGM.BombGeometry) do
+		if baseclass.Get(class) then
+			for _, engine in ipairs({false, true}) do
+				local l = Ramp(35)
+				local b = MakeBomb(class, Vector(0, 300, 100), nil, Angle(20, 40, 60))
+				assert(not l:LoadBomb(b), "took a bomb without a module")
+				local m = MakeModule("gnss", b)
+				local e = engine and MakeRamjet(b, 100, "ezramjet")
+				b._IsPlayerHolding = true
+				assert(l:LoadBomb(b), class .. " refused")
+				b._IsPlayerHolding = false
+				local nose = b:LocalToWorld(info.nose) - b:GetPos()
+				local p = math.rad(20)
+				local fwd = l:LocalToWorld(Vector(math.cos(p), 0, math.sin(p))) - l:GetPos()
+				local up = l:LocalToWorld(Vector(-math.sin(p), 0, math.cos(p))) - l:GetPos()
+				assert(nose:Dot(fwd) > .999, class .. " points elsewhere")
+				-- nothing may be squeezed between bomb and rail
+				assert(m:GetUp():Dot(up) > -.01 and (not e or e:GetUp():Dot(up) > -.01), class .. " lies on its module or engine")
+				Run(1)
+				assert(not m.InFlight and (not e or e:GetState() == 0), "started on the ramp")
+				b:Remove() l:Remove()
+			end
+		end
+	end
+	return true, "nose along the rail, module and engine free"
+end)
+
+Scenario("CAGM ramp: button launches and starts the engine", function()
+	local out = {}
+	for _, c in ipairs({{"ezbomb", "ezramjet", 30000}, {"ezbomb", "ezturbojet", 30000}, {"ezsmallbomb", "ezpistonengine", 30000}, {"ezbomb", "motor", 15000}, {"ezmoab", "ezramjet", 30000}, {"ezbomb", "none", 1500}}) do
+		local l = Ramp()
+		local b = MakeBomb("ent_jack_gmod_" .. c[1], Vector(0, 300, 100), nil, EAST)
+		local m = MakeModule("gnss", b)
+		local e = c[2]:find("^ez") and MakeRamjet(b, 100, c[2])
+		local motor = c[2] == "motor" and AddMotor(m, "ent_jack_gmod_ezrocketmotor")
+		assert(l:LoadBomb(b))
+		local target = Vector(c[3], c[3] / 6, 0)
+		assert(m:Upload(target))
+		local ply = ents.Create("player")
+		ply._IsPlayer = true
+		local button = l:LocalToWorld(l.ButtonPos)
+		ply.GetShootPos = function() return button + Vector(0, 60, 30) end
+		ply.GetAimVector = function() return Vector(1, 0, 0) end
+		l:Use(ply)
+		assert(l:GetBomb() == b, "launched without the button")
+		ply.GetAimVector = function(s) return (button - s:GetShootPos()):GetNormalized() end
+		l:Use(ply)
+		assert(not IsValid(l:GetBomb()) and not IsValid(b:GetParent()) and b:GetState() == 1 and m.InFlight, "no launch")
+		assert(not e or e:GetState() == 1, "engine is off")
+		assert(not motor or motor:GetState() == 2, "motor is off")
+		local t0, last, top = CurTime(), Vector(), 0
+		Run(150, function() if IsValid(b) and not Boom then last = b:GetPos() top = math.max(top, last.z) end end)
+		local miss = last:Distance(target)
+		out[#out + 1] = string.format("%s %s: miss %.0f, top %.0f, %.0f s", c[1], c[2], miss, top, CurTime() - t0)
+		if c[2] ~= "none" then assert(miss < 200, out[#out]) else assert(last.x > 800, out[#out]) end
+		if IsValid(b) then b:Remove() end
+		l:Remove() ply:Remove()
+	end
+	return true, table.concat(out, "; ")
+end)
+
+Scenario("CAGM ramp works with the TV-IR and SARH terminals", function()
+	local l = Ramp()
+	local b = MakeBomb("ent_jack_gmod_ezbomb", Vector(0, 300, 100), nil, EAST)
+	local m = MakeModule("tvir", b)
+	local e = MakeRamjet(b, 100, "ezturbojet")
+	assert(l:LoadBomb(b))
+	local ok
+	ok = select(2, m:LaunchStatus())
+	assert(ok, "terminal shows it as not ready")
+	assert(m:FireMotor(NULL) and e:GetState() == 1, "TV-IR launch")
+	-- nothing in sight for a while: it has to stay in the air and find the car later
+	local low = 1e9
+	local t0 = CurTime()
+	Run(8, function() if CurTime() - t0 > 3 then low = math.min(low, b:GetPos().z) end end)
+	assert(low > 200, "flew into the ground: " .. low)
+	local p, v = b:GetPos(), b:GetVelocity()
+	local car = MakeTarget(Vector(p.x + v:GetNormalized().x * 5000, p.y, 20), Vector(0, 200, 0))
+	local miss = 1e9
+	assert(Run(30, function() if IsValid(b) then miss = CAGM.HullDistance(car, b:GetPos()) end end), "no impact")
+	assert(miss < 200, "TV-IR missed by " .. miss)
+	car:Remove()
+	local r = Terminal("ezsarhradar")
+	local plane = MakeTarget(Vector(9000, 2000, 3000), Vector(0, 300, 0))
+	local b2 = MakeBomb("ent_jack_gmod_ezsmallbomb", Vector(0, 300, 100), nil, EAST)
+	local s = MakeModule("sarh", b2)
+	AddMotor(s, "ent_jack_gmod_ezrocketmotor")
+	l.NextLoad = 0
+	assert(l:LoadBomb(b2))
+	s:SetRadar(r)
+	Run(1.2)
+	assert(r:TryLock(plane) and s:FireMotor(NULL), "SARH launch")
+	local best = 1e9
+	local hit = Run(20, function() if IsValid(b2) then best = math.min(best, b2:GetPos():Distance(CAGM.TargetPos(plane))) end end)
+	return hit and best < 300, string.format("car %.0f u, plane %.0f u", miss, best)
 end)

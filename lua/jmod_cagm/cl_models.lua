@@ -690,6 +690,54 @@ CAGM.Models.launcher_v = function()
 	return b.mats
 end
 
+---------------------------------------------------------------- ramp for bombs
+CAGM.Models.ramp_base = function()
+	local b = NewBuilder()
+	-- skids and cross members
+	for s = -1, 1, 2 do
+		b:box("paint_olive", -58, s * 14 - 2.5, -22, 58, s * 14 + 2.5, -17)
+		b:box("rubber", -54, s * 14 - 3.2, -22.2, -42, s * 14 + 3.2, -20)
+		b:box("rubber", 42, s * 14 - 3.2, -22.2, 54, s * 14 + 3.2, -20)
+	end
+	for _, x in ipairs({-52, -18, 18, 48}) do b:box("metal_dark", x - 2, -12, -21, x + 2, 12, -17.5) end
+	-- legs up to the rail, whose height is 14 + x * tan(20 deg) in the middle
+	for _, x in ipairs({-46, 0, 44}) do
+		local top = 11 + x * .364
+		for s = -1, 1, 2 do
+			if top > -12 then b:box("paint_olive", x - 1.8, s * 8 - 1.5, -17.5, x + 1.8, s * 8 + 1.5, top) end
+		end
+		b:box("metal_dark", x - 2.4, -10, math.max(top - 3, -17), x + 2.4, 10, math.max(top, -15))
+	end
+	-- catapult cylinder
+	b:cyl("metal_bare", "x", {0, 0, -11}, -40, 36, 2.6, nil, 20)
+	for _, x in ipairs({-40, -14, 12, 34}) do b:cyl("metal_dark", "x", {x, 0, -11}, -1, 1, 3.3, nil, 20) end
+	b:cyl("paint_red", "x", {0, 5.5, -13}, -34, -6, 2.3, nil, 18)
+	-- control box with the button on the left side
+	b:box("paint_olive", -50, 16, -17, -30, 24, 18)
+	b:box("metal_dark", -49, 24, -3, -31, 24.8, 17)
+	b:decal("hazard", {-40, 24.05, -10}, {-9, 0, 0}, {0, 0, 1.3})
+	b:cyl("metal_bare", "y", {-40, 0, 3}, 24.8, 25.3, 3.6, nil, 24)
+	b:cyl("paint_red", "y", {-40, 0, 3}, 25.3, 26.4, 2.7, 2.4, 24)
+	b:cyl("rubber", "x", {0, 14, -14}, -30, -20, .6, nil, 10)
+	return b.mats
+end
+
+-- along X, origin in the middle of its top
+CAGM.Models.ramp_rail = function()
+	local b = NewBuilder()
+	b:box("metal_dark", -58, -4, -4, 58, 4, -1.6)
+	for s = -1, 1, 2 do b:box("metal_bare", -60, s * 3.4 - 1, -1.6, 62, s * 3.4 + 1, 0) end
+	for x = -48, 48, 16 do b:box("paint_olive", x - 1.2, -6, -3.4, x + 1.2, 6, -2) end
+	-- saddles that hold the bomb, rear stop
+	for _, x in ipairs({-22, 22}) do
+		b:box("metal_dark", x - 2.5, -6, 0, x + 2.5, 6, 2)
+		b:box("rubber", x - 2.5, -5, 2, x + 2.5, 5, 3.8)
+		for s = -1, 1, 2 do b:quad("metal_dark", V(x - 2.5, s * 6, 0), V(x + 2.5, s * 6, 0), V(x + 2.5, s * 8, 5), V(x - 2.5, s * 8, 5)) b:quad("metal_dark", V(x - 2.5, s * 8, 5), V(x + 2.5, s * 8, 5), V(x + 2.5, s * 6, 0), V(x - 2.5, s * 6, 0)) end
+	end
+	b:box("paint_red", -61, -4.5, -4, -58, 4.5, 3)
+	return b.mats
+end
+
 -- shared ruggedized console; the screen faces +X and leans back
 -- screen quad corners are exported so the entity can draw 3D2D on it
 CAGM.ConsoleScreen = {center = {11.05, 0, 9.5}, tilt = 14, w = 24, h = 14}

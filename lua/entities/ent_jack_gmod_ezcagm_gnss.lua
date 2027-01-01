@@ -38,6 +38,11 @@ if SERVER then
 			self.Ceiling = up.HitPos.z - 600
 		end
 
+		if not boosting and self:IsPowered() then
+			local cruise = CAGM.CruisePoint(pos, target, self.Ceiling)
+			if cruise then return (cruise - pos):GetNormalized() end
+		end
+
 		return (CAGM.LoftPoint(pos, target, self.Ceiling, boosting) - pos):GetNormalized()
 	end
 

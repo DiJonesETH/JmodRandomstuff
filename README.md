@@ -23,6 +23,7 @@ Copy the repository into `garrysmod/addons/`. JMod is required, WireMod is optio
 | EZ SARH Radar | `ent_jack_gmod_ezsarhradar` | Machines |
 | EZ Rocket Launcher | `ent_jack_gmod_ezrocketlauncher` | Machines |
 | EZ Vertical Rocket Launcher | `ent_jack_gmod_ezrocketlauncher_v` | Machines |
+| EZ CAGM Launcher | `ent_jack_gmod_ezcagmlauncher` | Machines |
 | EZ RWR | `ent_jack_gmod_ezrwr` | Machines |
 | EZ Countermeasure Launcher | `ent_jack_gmod_ezcmlauncher` | Machines |
 | EZ IR Smoke Screen | `ent_jack_gmod_ezirsmoke` | Machines |
@@ -61,7 +62,9 @@ On a bigger bomb the power drops with the third power of the overload: the EZ Bi
 
 **HE Rocket SARH, ARH, IR.** They lead the target: they fly in the direction the locked vehicle is moving, to the point where both meet. They explode in the air 5 meters from the hull of the target. The motor burns for 8 seconds. Link a rocket to a terminal, lock a target and press LAUNCH. SARH and ARH work with the radar, IR with the IR terminal. SARH needs the lock until it explodes, ARH and IR track the target on their own after launch. SARH and ARH can be fooled by chaff, IR by flares and IRCM.
 
-**Rocket launchers.** Hold an EZ HE Rocket against a launcher to load it, four fit in. ALT+E unloads one. Link the launcher at an EZ SARH Radar or EZ IR Terminal like a module, lock a target and press LAUNCH: every press fires one rocket that fits the terminal (SARH and ARH for the radar, IR for the IR terminal). The normal launcher turns to the locked target by itself and also takes the unguided EZ HE and HEAT rockets. The vertical one takes guided rockets only and does not have to turn: they rise first and then head for the target.
+**Rocket launchers.** Hold an EZ HE Rocket next to the rails to load it, four fit in. ALT+E unloads one. Link the launcher at an EZ SARH Radar or EZ IR Terminal like a module, lock a target and press LAUNCH: every press fires one rocket that fits the terminal (SARH and ARH for the radar, IR for the IR terminal). The normal launcher turns to the locked target by itself and also takes the unguided EZ HE and HEAT rockets. The vertical one takes guided rockets only and does not have to turn: they rise first and then head for the target.
+
+**CAGM launcher.** A ramp for any EZ bomb with a CAGM module. Hold the bomb against the rail (the physgun works for heavy ones) and it locks in place. Set the target of the module as usual: upload coordinates, pick a target on the TV-IR terminal or link it to the radar. Then press E on the red button. The ramp throws the bomb at 62 km/h, arms it and starts the rocket motor or engine that is attached to it. Without an engine the bomb only glides a short way. The display shows what is loaded. LAUNCH on a radar or TV-IR terminal and `jmod_ez_bombdrop` fire the ramp too. ALT+E unloads. With a running engine the module climbs about 40 meters above the target and cruises there until it is close.
 
 **IR terminal.** Shows a camera with a 360° view: RMB or WASD turns it, the wheel zooms, a click on a frame locks the target. The camera follows a locked target, turning it by hand stops that until the next click. Only targets in the air are listed. The strip at the bottom marks the bearing of every target. There is a normal and a thermal mode. RWRs do not notice this terminal, smoke blocks its view.
 
