@@ -1,4 +1,5 @@
--- client side helper: weapons can not use GetRenderMesh, so the meshes of a weapon are drawn through this entity
+-- client side helper: weapons can not use GetRenderMesh, so the meshes of a weapon are drawn through this entity.
+-- One is shared by everything, see CAGM.DrawWeaponParts
 AddCSLuaFile()
 ENT.Type = "anim"
 ENT.Author = "CAGM"

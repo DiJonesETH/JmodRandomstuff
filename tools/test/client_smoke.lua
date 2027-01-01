@@ -133,7 +133,19 @@ assert(pick and #pick == 10, "pick message is incomplete")
 -- MANPAD: every phase of the animation, both views, the sight
 local gun = ents.Create("wep_jack_gmod_ezmanpad")
 gun:Spawn()
+-- no helper entity yet, and none to be had: the weapon has to be drawn all the same
+Rendering, NoEntities = true, true
 gun:DrawWorldModel()
+hook._h.Think.CAGM_ViewProp()
+gun:DrawWorldModel()
+assert(Drawn.direct > 10 and Drawn.pushed == 0, "nothing was drawn without the helper entity")
+Rendering, NoEntities = false, false
+World.time = World.time + 2
+hook._h.Think.CAGM_ViewProp()
+Rendering = true
+local direct = Drawn.direct
+gun:DrawWorldModel()
+assert(Drawn.direct == direct, "helper entity is not used")
 gun._owner = Me
 Me._IsPlayer = true
 Me.EyeAngles, Me.KeyDown = function() return Angle(-10, 40, 0) end, function(_, k) return k == IN_ATTACK2 and Me.aims or false end

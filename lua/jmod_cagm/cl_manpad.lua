@@ -282,3 +282,54 @@ function CAGM.ManpadPose(s)
 
 	return pos, ang, parts
 end
+
+---------------------------------------------------------------- drawing
+local Prop
+local NextTry = 0
+
+-- The engine refuses to create entities at times: while a frame is drawn, or when it has too many of them.
+-- So it is done here, between frames, and tried again later if it did not work.
+hook.Add("Think", "CAGM_ViewProp", function()
+	if IsValid(Prop) or NextTry > RealTime() then return end
+	NextTry = RealTime() + 1
+	local ent = ents.CreateClientside("ent_jack_gmod_ezcagm_viewprop")
+	if not IsValid(ent) then return end
+	ent:Spawn()
+	Prop = ent
+end)
+
+-- world directions of the six sides of the light cube around a model
+local Sides = {Vector(1, 0, 0), Vector(-1, 0, 0), Vector(0, 1, 0), Vector(0, -1, 0), Vector(0, 0, 1), Vector(0, 0, -1)}
+
+-- without the helper entity: meshes are drawn by hand, lit by what the place around them looks like
+local function DrawDirect(pos, ang, parts)
+	render.SuppressEngineLighting(true)
+
+	for i, dir in ipairs(Sides) do
+		local light = render.ComputeLighting(pos, dir)
+		render.SetModelLighting(i - 1, light.x, light.y, light.z)
+	end
+
+	for _, p in ipairs(parts) do
+		local m = Matrix()
+		m:Translate(pos)
+		m:Rotate(ang)
+		m:Translate(p[2])
+		m:Rotate(Angle(p[3].x, p[3].y, p[3].z))
+		cam.PushModelMatrix(m)
+
+		for _, piece in ipairs(CAGM.GetModel(p[1])) do
+			render.SetMaterial(piece.Material)
+			piece.Mesh:Draw()
+		end
+
+		cam.PopModelMatrix()
+	end
+
+	render.SuppressEngineLighting(false)
+end
+
+-- parts: {model, position, angle as a vector}, in the space given by pos and ang
+function CAGM.DrawWeaponParts(pos, ang, parts)
+	if IsValid(Prop) and Prop.DrawParts then Prop:DrawParts(pos, ang, parts) else DrawDirect(pos, ang, parts) end
+end

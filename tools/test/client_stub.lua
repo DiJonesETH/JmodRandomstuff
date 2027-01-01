@@ -18,9 +18,9 @@ surface = only("CreateFont PlaySound SetMaterial DrawTexturedRect", {
 })
 local function text(t, f, x, y, c) assert(t ~= nil and f and type(x) == "number" and type(y) == "number" and (c == nil or type(c) == "table"), "bad text call") Drawn.texts = Drawn.texts + 1 end
 draw = only("RoundedBox", {SimpleText = text, SimpleTextOutlined = text, DrawText = text})
-render = only("SetBlend SetMaterial DrawSprite PushRenderTarget PopRenderTarget Clear FogMode", {GetViewSetup = function() return {fov = 106, origin = Vector(100, 0, 0)} end, SuppressEngineLighting = function() end, MaterialOverride = function() end,
+render = only("SetModelLighting SetBlend SetMaterial DrawSprite PushRenderTarget PopRenderTarget Clear FogMode", {ComputeLighting = function() return Vector(.5, .5, .5) end, GetViewSetup = function() return {fov = 106, origin = Vector(100, 0, 0)} end, SuppressEngineLighting = function() end, MaterialOverride = function() end,
 	RenderView = function(v) if v.ortho then Drawn.view = v else assert(v.fov) Drawn.tv = v for _, h in pairs(hook._h.PreDrawOpaqueRenderables) do h() end for _, h in pairs(hook._h.PostDrawOpaqueRenderables) do h() end end end})
-cam = only("Start3D2D End3D2D")
+cam = only("Start3D2D End3D2D", {PushModelMatrix = function(m) assert(m and m.t) Drawn.pushed = (Drawn.pushed or 0) + 1 end, PopModelMatrix = function() Drawn.pushed = Drawn.pushed - 1 end})
 vgui = {}
 function Material(n) return {name = n} end
 function CreateMaterial() return stub() end
@@ -55,7 +55,7 @@ function MM:Translate(v) self.t = self.t + rv(self.m, v) end
 function MM:Rotate(a) local b, n = a:Basis(), {} for i = 1, 3 do n[i] = rv(self.m, b[i]) end self.m = n end
 function MM:Scale(v) self.m = {self.m[1] * v.x, self.m[2] * v.y, self.m[3] * v.z} end
 function MM:GetTranslation() return self.t end
-function Mesh(mat) assert(mat) return {BuildFromTriangles = function(_, t) assert(#t % 3 == 0 and #t > 0) Drawn.meshes = Drawn.meshes + 1 Drawn.tris = Drawn.tris + #t / 3 end} end
+function Mesh(mat) assert(mat) return {Draw = function() Drawn.direct = (Drawn.direct or 0) + 1 end, BuildFromTriangles = function(_, t) assert(#t % 3 == 0 and #t > 0) Drawn.meshes = Drawn.meshes + 1 Drawn.tris = Drawn.tris + #t / 3 end} end
 
 -- entities get the client side methods on top of the engine stub
 local probe = ents.Create("probe")
@@ -103,7 +103,9 @@ for _, n in ipairs({"Entity", "UInt", "String", "Bool", "Float"}) do
 end
 
 -- weapons
-ents.CreateClientside = ents.Create
+-- like the engine: nothing is created while a frame is drawn
+Rendering, NoEntities = false, false
+function ents.CreateClientside(c) if Rendering or NoEntities then return nil end return ents.Create(c) end
 function EM:SetRenderOrigin() end
 function EM:SetRenderAngles() end
 function EM:SetupBones() end

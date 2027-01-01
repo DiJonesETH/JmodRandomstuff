@@ -386,19 +386,6 @@ elseif CLIENT then
 	function SWEP:Reload()
 	end
 
-	function SWEP:GetProp()
-		if not IsValid(self.Prop) then
-			self.Prop = ents.CreateClientside("ent_jack_gmod_ezcagm_viewprop")
-			self.Prop:Spawn()
-		end
-
-		return self.Prop
-	end
-
-	function SWEP:OnRemove()
-		if IsValid(self.Prop) then self.Prop:Remove() end
-	end
-
 	---------------------------------------------------------------- first person
 	-- state for CAGM.ManpadPose. Everything hangs on networked times, so it looks the same in singleplayer
 	function SWEP:AnimState()
@@ -438,7 +425,7 @@ elseif CLIENT then
 		if not (self.ViewPos and IsValid(self:GetOwner())) then return end
 		local off, turn, parts = CAGM.ManpadPose(self:AnimState())
 		local pos, ang = LocalToWorld(off, Angle(turn.x, turn.y, turn.z), self.ViewPos, self.ViewAng)
-		self:GetProp():DrawParts(pos, ang, parts)
+		CAGM.DrawWeaponParts(pos, ang, parts)
 	end
 
 	---------------------------------------------------------------- third person
@@ -458,7 +445,7 @@ elseif CLIENT then
 
 		local parts = {{"manpad_body", Zero, Zero}, {"manpad_tube", Zero, Zero}, {"manpad_trigger", Vector(8.7, 0, -5.9), Zero}, {"manpad_battery", Vector(18.5, 0, -6.4), Zero}}
 		if self:GetLoaded() then parts[#parts + 1] = {"manpad_nose", Zero, Zero} end
-		self:GetProp():DrawParts(pos, ang, parts)
+		CAGM.DrawWeaponParts(pos, ang, parts)
 	end
 
 	---------------------------------------------------------------- sight
