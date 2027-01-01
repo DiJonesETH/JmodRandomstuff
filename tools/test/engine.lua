@@ -263,10 +263,38 @@ baseclass = {Get = function(c) return ClassTable(c) end}
 scripted_ents = {GetStored = function(c) return Classes[c] and {t = Classes[c]} end}
 hook = {_h = {}, Add = function(n, id, f) hook._h[n] = hook._h[n] or {} hook._h[n][id] = f end, Remove = function(n, id) if hook._h[n] then hook._h[n][id] = nil end end,
 	Run = function(n, ...) for _, f in pairs(hook._h[n] or {}) do local r = f(...) if r ~= nil then return r end end end}
+-- Like in the game, methods of the engine win over fields of the entity. That matters for Use, which is both:
+-- ent.Use is always the engine function, the handler of the entity is only found in ent:GetTable().
+local depth = 0
+function EM.EngineUse(ent, ...)
+	local handler = ent:GetTable().Use
+	if not handler then return end
+	depth = depth + 1
+	if depth > 50 then depth = 0 error("the game crashes here: Use calls itself without end") end
+	local ok, err = pcall(handler, ent, ...)
+	depth = math.max(depth - 1, 0)
+	if not ok then error(err, 0) end
+end
+function EntityMeta(E)
+	return {
+		__index = function(t, k) if k == "Use" then return EM.EngineUse end return E[k] end,
+		__newindex = function(t, k, v) if k == "Use" then rawget(t, "_tab").Use = v else rawset(t, k, v) end end
+	}
+end
+function EM:GetTable()
+	local t = self
+	return setmetatable({}, {__index = function(_, k)
+		if k ~= "Use" then return t[k] end
+		if t._tab.Use ~= nil then return t._tab.Use end
+		local E = ClassTable(t._class)
+		return E and E.Use
+	end})
+end
+EntityMethods = EM
 ents = {
 	Create = function(class)
 		local E = ClassTable(class) or setmetatable({}, {__index = EM})
-		local e = setmetatable({_ent = true, _class = class, _index = NextIndex, _pos = Vector(), _m = Angle():Basis(), _nw = {}, _nwd = {}, _slots = {}, _next = 0, _born = CurTime()}, {__index = E})
+		local e = setmetatable({_tab = {}, _ent = true, _class = class, _index = NextIndex, _pos = Vector(), _m = Angle():Basis(), _nw = {}, _nwd = {}, _slots = {}, _next = 0, _born = CurTime()}, EntityMeta(E))
 		NextIndex = NextIndex + 1
 		All[#All + 1] = e
 		return e

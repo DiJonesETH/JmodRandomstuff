@@ -59,7 +59,7 @@ function Mesh(mat) assert(mat) return {Draw = function() Drawn.direct = (Drawn.d
 
 -- entities get the client side methods on top of the engine stub
 local probe = ents.Create("probe")
-local EM = getmetatable(getmetatable(probe).__index).__index
+local EM = EntityMethods
 probe:Remove()
 function EM:DrawModel() local r = self.GetRenderMesh and self:GetRenderMesh() assert(r and r.Mesh and r.Material and r.Matrix, "DrawModel without a mesh") end
 function EM:SetRenderBounds() end

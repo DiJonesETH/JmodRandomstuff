@@ -102,7 +102,9 @@ if SERVER then
 		self:SetBomb(bomb)
 		self.NextLoad = CurTime() + .5
 		local ramp = self
-		bomb.CAGM_Stock = {Use = bomb.Use, Drop = bomb.Drop}
+		-- through GetTable: bomb.Use would be the engine function, and putting that back makes Use call itself forever
+		local own = bomb:GetTable()
+		bomb.CAGM_Stock = {Use = own.Use, Drop = own.Drop}
 
 		function bomb:Use(...)
 			if IsValid(ramp) then ramp:Use(...) end

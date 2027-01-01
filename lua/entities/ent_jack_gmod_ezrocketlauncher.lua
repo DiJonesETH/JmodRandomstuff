@@ -172,7 +172,9 @@ if SERVER then
 		rocket.EZlauncher, rocket.CAGM_Launcher = self, self
 		self.Loaded[slot] = rocket
 		local launcher = self
-		rocket.CAGM_Stock = {Use = rocket.Use, Launch = rocket.Launch}
+		-- through GetTable: rocket.Use would be the engine function, and putting that back makes Use call itself forever
+		local own = rocket:GetTable()
+		rocket.CAGM_Stock = {Use = own.Use, Launch = own.Launch}
 
 		function rocket:Use(...)
 			if IsValid(launcher) then launcher:Use(...) end

@@ -1275,3 +1275,40 @@ Scenario("phased array radar is the most expensive recipe", function()
 	for name, r in pairs(cfg.Craftables) do assert(name == "EZ Phased Array Radar" or Sum(r) < mine, name) end
 	return true, mine .. " units of resources"
 end)
+
+Scenario("bombs and rockets taken off a launcher can be used", function()
+	local ply = ents.Create("player") ply._IsPlayer = true
+	ply.GetShootPos, ply.GetAimVector = function() return Vector(-300, 0, 60) end, function() return Vector(-1, 0, 0) end
+	ply.PickupObject = function() end
+	for _, class in ipairs({"ezbigbomb", "ezbomb", "ezmoab"}) do
+		for _, touch in ipairs({"bomb", "module", "engine"}) do
+			local l = Ramp()
+			local b = MakeBomb("ent_jack_gmod_" .. class, Vector(0, 300, 100), nil, EAST)
+			local m = MakeModule("gnss", b)
+			local e = MakeRamjet(b, 100, "ezramjet")
+			b:SetState(0)
+			b.LastUse = -10
+			local original = b:GetTable().Use
+			assert(l:LoadBomb(b))
+			local at = touch == "bomb" and b or touch == "module" and m or e
+			at:Use(ply, ply, 3, 1)
+			assert(b:GetState() == 0 and l:GetBomb() == b, "armed on the ramp")
+			l:Unload(ply)
+			assert(b:GetTable().Use == original, class .. " did not get its own Use back")
+			at:Use(ply, ply, 3, 1) at:Use(ply, ply, 3, 1)
+			assert(b:GetState() == 1, class .. ": two presses on the " .. touch .. " do not arm it")
+			b:Remove() l:Remove()
+		end
+	end
+	for _, class in ipairs({"ezrocketlauncher", "ezrocketlauncher_v"}) do
+		local l, r = LoadedLauncher(class, {"_sarh"})
+		local picked
+		ply.PickupObject = function(_, x) picked = x end
+		r[1]:Use(ply, ply, 3, 1) assert(l:GetRockets() == 1)
+		l:Unload(ply) picked = nil
+		r[1]:Use(ply, ply, 3, 1)
+		assert(picked == r[1], "rocket can not be picked up")
+		l:Remove() r[1]:Remove()
+	end
+	return true, "by bomb, module and engine"
+end)
