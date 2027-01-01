@@ -54,11 +54,10 @@ end
 
 if SERVER then
 	local CAGM = JMod.CAGM
-	local Aircraft = {npc_helicopter = true, npc_combinegunship = true, npc_combinedropship = true}
 	local NoseLocal, UpLocal = Vector(0, 1, 0), Vector(0, 0, 1)
 
 	function ENT:IsPrey(ent)
-		return IsValid(ent) and (CAGM.Classify(ent) == "vehicle" or Aircraft[ent:GetClass()] == true and ent:Health() > 0)
+		return CAGM.IsAirPrey(ent)
 	end
 
 	-- button of the terminal
@@ -88,8 +87,8 @@ if SERVER then
 		self.FuelLeft = 100
 		self.SeenDecoys, self.NextJam, self.NextNotify = {}, 0, 0
 
-		-- not linked by hand: use a friendly terminal that has a lock
-		if not IsValid(self:GetRadar()) then
+		-- not linked by hand and not locked by a MANPAD: use a friendly terminal that has a lock
+		if not IsValid(self:GetRadar()) and not IsValid(self.Main) then
 			for _, r in ipairs(ents.FindByClass(self.TerminalClass)) do
 				if self:IsPrey(r:GetIlluminated()) and JMod.ShouldAllowControl(r, JMod.GetEZowner(self), false) then
 					self:SetRadar(r)

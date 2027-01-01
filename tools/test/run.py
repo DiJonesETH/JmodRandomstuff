@@ -38,6 +38,11 @@ def world():
         run(read(os.path.join(ROOT, "lua/jmod_cagm", f + ".lua")), f + ".lua")
     for f in glob.glob(os.path.join(ROOT, "lua/entities/*.lua")):
         entity(f)
+    for f in glob.glob(os.path.join(ROOT, "lua/weapons/*.lua")):
+        cls = os.path.basename(f)[:-4]
+        lua.execute("SWEP = {Primary = {}, Secondary = {}}")
+        run(read(f), cls + ".lua")
+        lua.eval("function(c) SWEP.ClassName = c RegisterClass(c, SWEP) SWEP = nil end")(cls)
     lua.execute('hook.Run("Initialize")')
     run(read(os.path.join(ROOT, "tools/test/scenarios.lua")), "scenarios.lua")
     return lua

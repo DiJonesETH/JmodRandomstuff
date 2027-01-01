@@ -100,6 +100,13 @@ function CAGM.Classify(ent)
 	if ent:IsVehicle() and IsValid(ent:GetDriver()) and not CAGM.IsBigVehicle(CAGM.Root(ent)) then return "vehicle" end
 end
 
+local Aircraft = {npc_helicopter = true, npc_combinegunship = true, npc_combinedropship = true}
+
+-- what the HE rockets and the MANPAD are made for, in the air or not
+function CAGM.IsAirPrey(ent)
+	return IsValid(ent) and (CAGM.Classify(ent) == "vehicle" or Aircraft[ent:GetClass()] == true and ent:Health() > 0)
+end
+
 -- is this something the owner of the weapon would not want to hit
 function CAGM.IsFriendly(owner, ent)
 	if not (IsValid(owner) and owner:IsPlayer()) then return false end

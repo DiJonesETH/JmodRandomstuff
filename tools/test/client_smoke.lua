@@ -129,4 +129,31 @@ Poke()
 local pick
 for i = sent, #N.sent do if N.sent[i][3] == CAGM.CMD.TV_PICK then pick = N.sent[i] end end
 assert(pick and #pick == 10, "pick message is incomplete")
+
+-- MANPAD: every phase of the animation, both views, the sight
+local gun = ents.Create("wep_jack_gmod_ezmanpad")
+gun:Spawn()
+gun:DrawWorldModel()
+gun._owner = Me
+Me._IsPlayer = true
+Me.EyeAngles, Me.KeyDown = function() return Angle(-10, 40, 0) end, function(_, k) return k == IN_ATTACK2 and Me.aims or false end
+local function Frames(n) for _ = 1, n do World.time = World.time + .05 gun:GetViewModelPosition(Vector(1, 2, 3), Angle(5, 30, 0)) gun:PreDrawViewModel() gun:PostDrawViewModel() gun:DrawWorldModel() gun:DrawHUD() gun:TranslateFOV(90) gun:AdjustMouseSensitivity() end end
+gun:SetLoaded(true) gun:SetDeployStart(World.time) Frames(30)
+Me.aims = true Frames(20)
+assert(gun.AimFrac == 1)
+gun:SetTarget(made.ezcagm_tvir) gun:SetTrackStart(World.time) Frames(20) gun:SetLocked(true) Frames(5)
+gun:SetLoaded(false) gun:SetFireTime(World.time) Frames(20)
+gun:SetReloadStart(World.time) Frames(90)
+assert(gun.ReloadTime == CAGM.MANPAD_RELOAD, "animation and weapon disagree about the time")
+-- no jumps: nothing moves more than a few units between two frames
+local last
+for i = 0, 400 do
+	local p, a, parts = CAGM.ManpadPose({reload = i / 400})
+	local here = {p, a}
+	for _, q in ipairs(parts) do if q[1] ~= "manpad_nose" then here[#here + 1] = q[2] end end
+	if last then for k, v in ipairs(here) do assert(v:Distance(last[k]) < 3, "jump at " .. i / 400 .. " in part " .. k .. ": " .. v:Distance(last[k])) end end
+	last = here
+end
+local p0, a0 = CAGM.ManpadPose({deploy = 1}) local p1, a1 = CAGM.ManpadPose({reload = 1})
+assert(p0:Distance(p1) < .2 and a0:Distance(a1) < .2, "reload does not end where it began")
 return string.format("client ok: %d meshes, %d triangles, %d texts, %d commands sent", Drawn.meshes, Drawn.tris, Drawn.texts, #N.sent)

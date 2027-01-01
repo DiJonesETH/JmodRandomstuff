@@ -18,7 +18,7 @@ surface = only("CreateFont PlaySound SetMaterial DrawTexturedRect", {
 })
 local function text(t, f, x, y, c) assert(t ~= nil and f and type(x) == "number" and type(y) == "number" and (c == nil or type(c) == "table"), "bad text call") Drawn.texts = Drawn.texts + 1 end
 draw = only("RoundedBox", {SimpleText = text, SimpleTextOutlined = text, DrawText = text})
-render = only("SetMaterial DrawSprite PushRenderTarget PopRenderTarget Clear FogMode", {GetViewSetup = function() return {fov = 106, origin = Vector(100, 0, 0)} end, SuppressEngineLighting = function() end, MaterialOverride = function() end,
+render = only("SetBlend SetMaterial DrawSprite PushRenderTarget PopRenderTarget Clear FogMode", {GetViewSetup = function() return {fov = 106, origin = Vector(100, 0, 0)} end, SuppressEngineLighting = function() end, MaterialOverride = function() end,
 	RenderView = function(v) if v.ortho then Drawn.view = v else assert(v.fov) Drawn.tv = v for _, h in pairs(hook._h.PreDrawOpaqueRenderables) do h() end for _, h in pairs(hook._h.PostDrawOpaqueRenderables) do h() end end end})
 cam = only("Start3D2D End3D2D")
 vgui = {}
@@ -100,4 +100,20 @@ net = {Receive = function(n, f) Net.handlers[n] = f end, Start = function(n) Net
 for _, n in ipairs({"Entity", "UInt", "String", "Bool", "Float"}) do
 	net["Read" .. n] = rd
 	net["Write" .. n] = function(v) assert(v ~= nil) table.insert(Net.cur, v) end
+end
+
+-- weapons
+ents.CreateClientside = ents.Create
+function EM:SetRenderOrigin() end
+function EM:SetRenderAngles() end
+function EM:SetupBones() end
+function EM:LookupBone() return 1 end
+function EM:GetBoneMatrix() local m = Matrix() m.GetAngles = function() return Angle() end return m end
+function EM:GetFOV() return 90 end
+function EM:OnGround() return true end
+getmetatable(Vector()).ToScreen = function() return {x = 900, y = 500, visible = true} end
+function LocalToWorld(p, a, o, b)
+	local m, n = b:Basis(), a:Basis()
+	local e = ents.Create("x") e:SetBasis({rv(m, n[1]), rv(m, n[2]), rv(m, n[3])})
+	return o + rv(m, p), e:GetAngles()
 end

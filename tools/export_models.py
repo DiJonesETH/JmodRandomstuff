@@ -9,7 +9,9 @@ from lupa.luajit21 import LuaRuntime
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 lua = LuaRuntime(unpack_returned_tuples=True)
 lua.execute("JMod = {CAGM = {}}")
-lua.execute(open(os.path.join(ROOT, "lua/jmod_cagm/cl_models.lua"), encoding="utf-8").read())
+lua.execute(open(os.path.join(ROOT, "tools/test/engine.lua"), encoding="utf-8").read())  # Vector, Angle, math
+for f in ("cl_models.lua", "cl_manpad.lua"):
+    lua.execute(open(os.path.join(ROOT, "lua/jmod_cagm", f), encoding="utf-8").read())
 CAGM = lua.globals().JMod.CAGM
 
 

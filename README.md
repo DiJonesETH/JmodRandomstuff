@@ -24,6 +24,7 @@ Copy the repository into `garrysmod/addons/`. JMod is required, WireMod is optio
 | EZ Rocket Launcher | `ent_jack_gmod_ezrocketlauncher` | Machines |
 | EZ Vertical Rocket Launcher | `ent_jack_gmod_ezrocketlauncher_v` | Machines |
 | EZ CAGM Launcher | `ent_jack_gmod_ezcagmlauncher` | Machines |
+| EZ MANPAD | `wep_jack_gmod_ezmanpad` (weapon) | Weapons |
 | EZ RWR | `ent_jack_gmod_ezrwr` | Machines |
 | EZ Countermeasure Launcher | `ent_jack_gmod_ezcmlauncher` | Machines |
 | EZ IR Smoke Screen | `ent_jack_gmod_ezirsmoke` | Machines |
@@ -65,6 +66,8 @@ On a bigger bomb the power drops with the third power of the overload: the EZ Bi
 **Rocket launchers.** Hold an EZ HE Rocket next to the rails to load it, four fit in. ALT+E unloads one. Link the launcher at an EZ SARH Radar or EZ IR Terminal like a module, lock a target and press LAUNCH: every press fires one rocket that fits the terminal (SARH and ARH for the radar, IR for the IR terminal). The normal launcher turns to the locked target by itself and also takes the unguided EZ HE and HEAT rockets. The vertical one takes guided rockets only and does not have to turn: they rise first and then head for the target.
 
 **CAGM launcher.** A ramp for any EZ bomb with a CAGM module. Hold the bomb against the rail (the physgun works for heavy ones) and it locks in place. Set the target of the module as usual: upload coordinates, pick a target on the TV-IR terminal or link it to the radar. Then press E on the red button. The ramp throws the bomb at 62 km/h, arms it and starts the rocket motor or engine that is attached to it. Without an engine the bomb only glides a short way. The display shows what is loaded. LAUNCH on a radar or TV-IR terminal and `jmod_ez_bombdrop` fire the ramp too. ALT+E unloads. With a running engine the module climbs about 40 meters above the target and cruises there until it is close.
+
+**MANPAD.** A shoulder launcher, in the weapons tab of the spawn menu under **JMod - EZ CAGM**. It fires the EZ HE Rocket IR and needs no terminal. Hold RMB and keep an aircraft inside the circle: after 1.2 s the corners close, the tone gets fast and LMB launches. Without a lock it does not fire. The seeker has the range of the IR terminal and is fooled by smoke and IRCM, the rocket by flares. Put an EZ HE Rocket IR next to you or into your JMod inventory and press R to load it again. The blast behind the tube hurts.
 
 **IR terminal.** Shows a camera with a 360° view: RMB or WASD turns it, the wheel zooms, a click on a frame locks the target. The camera follows a locked target, turning it by hand stops that until the next click. Only targets in the air are listed. The strip at the bottom marks the bearing of every target. There is a normal and a thermal mode. RWRs do not notice this terminal, smoke blocks its view.
 

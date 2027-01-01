@@ -39,7 +39,8 @@ CAGM.DecalRects = {
 	ramjet = {0, .375, .5, .0625, "decals2"},
 	piston = {.5, .375, .5, .0625, "decals2"},
 	turbojet = {0, .4375, .5, .0625, "decals2"},
-	launcher = {.5, .4375, .5, .0625, "decals2"}
+	launcher = {.5, .4375, .5, .0625, "decals2"},
+	manpad = {0, .5, .5, .0625, "decals2"}
 }
 
 ---------------------------------------------------------------- builder
@@ -56,6 +57,7 @@ local function norm(a)
 end
 
 local function NewBuilder() return setmetatable({mats = {}}, B) end
+CAGM.NewBuilder = NewBuilder
 
 function B:list(mat)
 	local l = self.mats[mat]
@@ -255,6 +257,24 @@ function B:scale(k)
 		for _, v in ipairs(l) do
 			v[1] = {v[1][1] * k, v[1][2] * k, v[1][3] * k}
 		end
+	end
+end
+
+-- round bar between any two points, smooth around its axis, with flat ends
+function B:tube(mat, a, b, r0, r1, segs)
+	segs = segs or 12
+	local d = norm(sub(b, a))
+	local u = norm(cross(d, abs(d[3]) < .9 and V(0, 0, 1) or V(1, 0, 0)))
+	local v = cross(d, u)
+	local function N(t) return V(u[1] * cos(t) + v[1] * sin(t), u[2] * cos(t) + v[2] * sin(t), u[3] * cos(t) + v[3] * sin(t)) end
+	local function P(o, n, r) return V(o[1] + n[1] * r, o[2] + n[2] * r, o[3] + n[3] * r) end
+	for i = 0, segs - 1 do
+		local n0, n1 = N(2 * pi * i / segs), N(2 * pi * (i + 1) / segs)
+		local A, Bb, C, D = P(a, n0, r0), P(a, n1, r0), P(b, n1, r1), P(b, n0, r1)
+		self:tri(mat, A, Bb, C, n0, n1, n1)
+		self:tri(mat, A, C, D, n0, n1, n0)
+		self:tri(mat, a, Bb, A)
+		self:tri(mat, b, D, C)
 	end
 end
 

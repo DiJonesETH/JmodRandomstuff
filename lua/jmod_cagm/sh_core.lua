@@ -337,6 +337,19 @@ local function Recipes()
 			category = "Explosives",
 			description = "Heads off the airborne vehicle locked by the linked EZ IR Terminal. Can be fooled by flares and IRCM."
 		},
+		["EZ MANPAD"] = {
+			results = "wep_jack_gmod_ezmanpad",
+			craftingReqs = {
+				[R.BASICPARTS] = 80,
+				[R.PRECISIONPARTS] = 40,
+				[R.ADVANCEDPARTS] = 1,
+				[R.GLASS] = 10,
+				[R.EXPLOSIVES] = 50,
+				[R.PROPELLANT] = 100
+			},
+			category = "Weapons",
+			description = "Shoulder launcher against aircraft, comes with one rocket. Locks on by heat and fires the EZ HE Rocket IR. Load it again with the same rocket."
+		},
 		["EZ IR Terminal"] = {
 			results = "ent_jack_gmod_ezirterminal",
 			craftingReqs = {

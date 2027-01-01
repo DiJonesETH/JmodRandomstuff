@@ -397,6 +397,7 @@ Scenario("every item has a workbench recipe", function()
 		n = n + 1
 	end
 	for _, c in ipairs({"ezcagm_gnss", "ezcagm_tvir", "ezcagm_sarh", "ezrocketmotor_he", "ezgnssterminal", "ezsarhradar", "ezrwr", "ezcmlauncher", "ezirsmoke", "ezircm", "ezherocket_sarh", "ezherocket_arh", "ezherocket_ir", "ezirterminal", "eztvterminal", "ezramjet", "ezpistonengine", "ezturbojet", "ezrocketlauncher", "ezrocketlauncher_v", "ezcagmlauncher"}) do assert(by["ent_jack_gmod_" .. c], c) end
+	assert(by.wep_jack_gmod_ezmanpad)
 	return true, n .. " recipes"
 end)
 
@@ -1038,4 +1039,99 @@ Scenario("CAGM ramp works with the TV-IR and SARH terminals", function()
 	local best = 1e9
 	local hit = Run(20, function() if IsValid(b2) then best = math.min(best, b2:GetPos():Distance(CAGM.TargetPos(plane))) end end)
 	return hit and best < 300, string.format("car %.0f u, plane %.0f u", miss, best)
+end)
+
+local function Shooter()
+	local ply = ents.Create("player")
+	ply:SetPos(Vector(0, 0, 0)) ply._IsPlayer = true ply.keys = {}
+	ply.GetShootPos = function(p) return p:GetPos() + Vector(0, 0, 64) end
+	ply.LookAt = Vector(1, 0, 0)
+	ply.GetAimVector = function(p) return p.LookAt end
+	ply.KeyDown = function(p, k) return p.keys[k] == true end
+	ply.GetVehicle, ply.InVehicle, ply.GetMoveType, ply.GetFlags, ply.GetObserverMode, ply.Alive = function() return NULL end, function() return false end, function() return 2 end, function() return 0 end, function() return 0 end, function() return true end
+	ply.OnGround = function() return true end
+	local w = ents.Create("wep_jack_gmod_ezmanpad")
+	w:SetOwner(ply) w:Spawn() w:Deploy()
+	return ply, w
+end
+
+local function AimAt(ply, t) ply.LookAt = (CAGM.TargetPos(t) - ply:GetShootPos()):GetNormalized() end
+
+Scenario("MANPAD locks, launches the IR rocket and hits", function()
+	local ply, w = Shooter()
+	local t = MakeTarget(Vector(6000, -2000, 2500), Vector(0, 500, 0))
+	Run(1)
+	local function Follow() AimAt(ply, t) end
+	Run(2, Follow)
+	assert(not IsValid(w:GetTarget()), "tracks without aiming")
+	w:PrimaryAttack() assert(w:GetLoaded(), "fired without a lock")
+	ply.keys[IN_ATTACK2] = true
+	Run(.7, Follow)
+	assert(w:GetTarget() == t and not w:GetLocked())
+	w:PrimaryAttack() assert(w:GetLoaded(), "fired before the lock")
+	Run(1.5, Follow)
+	assert(w:GetLocked(), "no lock")
+	-- a terminal with another target nearby must not take over
+	local other = MakeTarget(Vector(-5000, 0, 2500), Vector())
+	local term = Terminal("ezirterminal")
+	Run(1.2, Follow) assert(term:TryLock(other))
+	w:PrimaryAttack()
+	local k = ents.FindByClass("ent_jack_gmod_ezherocket_ir")[1]
+	assert(IsValid(k) and not w:GetLoaded() and k:GetState() == 2 and k.Main == t and not IsValid(k:GetRadar()), "no launch")
+	assert(k.EZowner == ply and k:GetNoseDir():Dot(ply.LookAt) > .95, "rocket points elsewhere")
+	k._phys.mass = k.Mass
+	k.Detonate = function(s) if not Boom then Boom = {pos = s:GetPos()} end s:Remove() end
+	local hit = Run(12)
+	local d = hit and CAGM.HullDistance(t, hit.pos) or 1e9
+	return d <= 263, string.format("%.0f u from the hull", d)
+end)
+
+Scenario("MANPAD ignores what it is not made for", function()
+	local ply, w = Shooter()
+	ply.keys[IN_ATTACK2] = true
+	Run(1)
+	local car = MakeTarget(Vector(4000, 0, 20), Vector())
+	AimAt(ply, car) Run(2)
+	assert(not IsValid(w:GetTarget()), "tracks a car")
+	local far = MakeTarget(Vector(40000, 0, 5000), Vector())
+	AimAt(ply, far) Run(1)
+	assert(not IsValid(w:GetTarget()), "tracks beyond its range")
+	local side = MakeTarget(Vector(4000, 0, 2500), Vector())
+	ply.LookAt = Vector(1, .3, .4):GetNormalized() Run(1)
+	assert(not IsValid(w:GetTarget()), "sees around the corner")
+	AimAt(ply, side) Run(2)
+	assert(w:GetLocked())
+	ply.LookAt = Vector(1, .6, .4):GetNormalized() Run(.3)
+	assert(not w:GetLocked() and not IsValid(w:GetTarget()), "keeps the lock when looking away")
+	AimAt(ply, side) Run(2) assert(w:GetLocked())
+	ply.keys[IN_ATTACK2] = nil Run(.3)
+	assert(not w:GetLocked(), "keeps the lock without aiming")
+	return true, "cars, distance, angle"
+end)
+
+Scenario("MANPAD is loaded with a rocket", function()
+	local ply, w = Shooter()
+	w:SetLoaded(false)
+	Run(2)
+	w:Reload() assert(not w:IsReloading(), "loads out of nothing")
+	local function Rocket(pos) local r = ents.Create("ent_jack_gmod_ezherocket_ir") r:SetPos(pos) r:Spawn() r._static = true return r end
+	local wrong = ents.Create("ent_jack_gmod_ezherocket_sarh") wrong:SetPos(Vector(40, 0, 10)) wrong:Spawn() wrong._static = true
+	local far = Rocket(Vector(400, 0, 10))
+	Run(1.1) w:Reload() assert(not w:IsReloading(), "takes a rocket it should not")
+	local near = Rocket(Vector(50, 0, 10))
+	Run(1.1) w:Reload() assert(w:IsReloading())
+	Run(2) assert(IsValid(near) and not w:GetLoaded())
+	w:Holster() Run(4) assert(IsValid(near) and not w:GetLoaded(), "put away and loaded anyway")
+	w:Deploy() Run(1.1) w:Reload() Run(w.ReloadTime + .2)
+	assert(w:GetLoaded() and not w:IsReloading() and not IsValid(near) and IsValid(far) and IsValid(wrong))
+	-- from the inventory
+	w:SetLoaded(false)
+	local stored = Rocket(Vector(0, 0, 0))
+	stored._parent = ply ply.JModInv = {items = {{ent = stored}}}
+	local contained = JMod.IsEntContained
+	JMod.IsEntContained = function(e) return e == stored end
+	Run(1.1) w:Reload() Run(w.ReloadTime + .2)
+	JMod.IsEntContained = contained
+	assert(w:GetLoaded() and not IsValid(stored), "inventory")
+	return true, "from the ground and from the inventory"
 end)

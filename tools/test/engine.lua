@@ -123,6 +123,9 @@ function EM:EntIndex() return self._index end
 function EM:GetClass() return self._class end
 for _, n in ipairs({"SetModel", "SetSolid", "SetMoveType", "DrawShadow", "SetUseType", "EmitSound", "StopSound", "SetMaterial", "SetSkin", "SetCollisionGroup", "SetNoDraw", "SetNotSolid", "TakePhysicsDamage", "RemoveCallback", "Fire", "ForcePlayerDrop", "SetModelScale", "SetNW2Bool"}) do EM[n] = function() end end
 for _, n in ipairs({"IsPlayer", "IsNPC", "IsNextBot", "IsWorld", "IsVehicle", "IsPlayerHolding", "GetNoDraw", "IsOnFire"}) do EM[n] = function(s) return s["_" .. n] or false end end
+function EM:GetOwner() return IsValid(self._owner) and self._owner or NULL end
+function EM:SetOwner(o) self._owner = o end
+for _, n in ipairs({"SetHoldType", "SetNextPrimaryFire", "SetAnimation", "ViewPunch"}) do EM[n] = function() end end
 function EM:StartMotionController() self._motion = true end
 function EM:WaterLevel() return 0 end
 function EM:Health() return 100 end
@@ -285,6 +288,8 @@ DamageInfo = EffectData
 DMG_BLAST = 64
 language = {Add = function() end}
 function ErrorNoHalt(m) error(m) end
+IN_ATTACK2, IN_SPEED, PLAYER_ATTACK1, PLAYER_RELOAD = 2048, 131072, 5, 1
+FL_NOTARGET, MOVETYPE_NOCLIP = 65536, 8
 FCVAR_ARCHIVE, FCVAR_REPLICATED, FCVAR_NOTIFY = 1, 2, 4
 SIM_NOTHING, SIM_LOCAL_ACCELERATION = 0, 1
 COLLISION_GROUP_NONE, COLLISION_GROUP_WORLD, SOLID_NONE, MOVETYPE_NONE = 0, 20, 0, 0

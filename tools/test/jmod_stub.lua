@@ -10,6 +10,7 @@ function JMod.IsAltUsing() return false end
 function JMod.ShouldAllowControl() return true end
 function JMod.IsEntContained() return false end
 function JMod.AeroDrag() end
+function JMod.RemoveFromInventory(ply, ent) ent._parent = nil end
 
 -- the machine base is replaced by its minimum
 local M = {}
